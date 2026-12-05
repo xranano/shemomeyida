@@ -1,18 +1,17 @@
 import type { ApiError } from "@/lib/contracts";
+import { MESSAGES_KA } from "@/lib/wallet/errors";
 import { getCurrentUser, type CurrentUserDeps, type Principal } from "./currentUser";
 import { AuthUnavailableError } from "./ports";
 
 export type AuthenticateResult = { ok: true; user: Principal } | { ok: false; response: Response };
 
-// Georgian copy: to be checked by a native speaker (AGENTS.md: Georgian user-facing text).
-const NOT_SIGNED_IN: ApiError = {
-  error: "not_signed_in",
-  message_ka: "გთხოვთ, შეხვიდეთ სისტემაში.",
-};
+// Same code and text as every other wallet route (lib/wallet/errors.ts).
+const UNAUTHORIZED: ApiError = { error: "unauthorized", message_ka: MESSAGES_KA.unauthorized };
 
+// Georgian copy: to be checked by a native speaker. Informal register, like lib/wallet/errors.ts.
 const AUTH_UNAVAILABLE: ApiError = {
   error: "auth_unavailable",
-  message_ka: "შესვლის შემოწმება ახლა ვერ ხერხდება. სცადეთ ცოტა ხანში.",
+  message_ka: "შესვლის შემოწმება ახლა ვერ ხერხდება. სცადე ცოტა ხანში.",
 };
 
 function errorResponse(body: ApiError, status: number): Response {
@@ -38,6 +37,6 @@ export async function authenticate(request: Request, deps: CurrentUserDeps): Pro
     console.error("[auth] sign-in check unavailable:", error.message);
     return { ok: false, response: authUnavailableResponse() };
   }
-  if (!user) return { ok: false, response: errorResponse(NOT_SIGNED_IN, 401) };
+  if (!user) return { ok: false, response: errorResponse(UNAUTHORIZED, 401) };
   return { ok: true, user };
 }

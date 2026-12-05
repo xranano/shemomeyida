@@ -35,5 +35,10 @@ export interface UserDirectory {
   summarize(userId: string): Promise<AccountSummary>;
 }
 
+/** Finds the user behind a chat-agent (MCP) secret. Only the secret's hash is stored. */
+export interface McpSecretLookup {
+  findUserIdByMcpSecret(secret: string): Promise<string | null>;
+}
+
 /** Thrown when the provider or the database cannot be asked. Routes answer 503, never 200. */
 export class AuthUnavailableError extends Error {}

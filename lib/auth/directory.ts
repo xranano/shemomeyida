@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db";
-import { AuthUnavailableError, type UserDirectory } from "./ports";
+import { hashSecret } from "@/lib/mcp/auth";
+import { AuthUnavailableError, type McpSecretLookup, type UserDirectory } from "./ports";
 
 /** UserDirectory backed by our own tables through the service key (lib/db.ts). */
-export function dbUserDirectory(client: SupabaseClient = db()): UserDirectory {
+export function dbUserDirectory(client: SupabaseClient = db()): UserDirectory & McpSecretLookup {
   return {
     async findByAuthUserId(authUserId) {
       const { data, error } = await client
@@ -13,6 +14,17 @@ export function dbUserDirectory(client: SupabaseClient = db()): UserDirectory {
         .maybeSingle();
       if (error) throw new AuthUnavailableError(`users lookup failed (${error.code})`);
       return data ? { userId: data.id, email: data.email } : null;
+    },
+
+    async findUserIdByMcpSecret(secret) {
+      // Look up by hash only. Never log the secret or its hash.
+      const { data, error } = await client
+        .from("users")
+        .select("id")
+        .eq("mcp_secret_hash", hashSecret(secret))
+        .maybeSingle();
+      if (error) throw new AuthUnavailableError(`user lookup by secret failed (${error.code})`);
+      return data?.id ?? null;
     },
 
     async summarize(userId) {

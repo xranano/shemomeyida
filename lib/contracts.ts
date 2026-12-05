@@ -81,7 +81,7 @@ export interface PaymentAdapter {
 
 // Wallet API (I9a). Every wallet route answers errors in this shape.
 export interface ApiError {
-  error: string; // machine code, e.g. "not_signed_in"
+  error: string; // machine code, e.g. "unauthorized"
   message_ka: string; // ready to show the user
 }
 

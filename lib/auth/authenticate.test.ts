@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authenticate } from "./authenticate";
+import { MESSAGES_KA } from "@/lib/wallet/errors";
 import { AuthUnavailableError, type AuthProvider, type UserDirectory } from "./ports";
 
 const directory: UserDirectory = {
@@ -10,7 +11,7 @@ const directory: UserDirectory = {
 
 const request = new Request("http://localhost/api/auth/me", { headers: { authorization: "Bearer some-token" } });
 
-test("answers 401 not_signed_in with a Georgian message when nobody is signed in", async () => {
+test("answers 401 unauthorized with the wallet's Georgian message when nobody is signed in", async () => {
   const provider: AuthProvider = { verifyAccessToken: async () => null };
 
   const result = await authenticate(request, { provider, directory });
@@ -19,7 +20,8 @@ test("answers 401 not_signed_in with a Georgian message when nobody is signed in
   if (result.ok) return;
   assert.equal(result.response.status, 401);
   const body = await result.response.json();
-  assert.equal(body.error, "not_signed_in");
+  assert.equal(body.error, "unauthorized");
+  assert.equal(body.message_ka, MESSAGES_KA.unauthorized);
   assert.equal(typeof body.message_ka, "string");
   assert.ok(body.message_ka.length > 0);
 });
