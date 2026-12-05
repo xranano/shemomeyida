@@ -43,9 +43,29 @@ matters:
    (`20261205000300_link_verified_auth_users.sql`) then links the sign-in to `user-demo`, which keeps
    its MCP secret, card and mandate.
 
-If the presenter confirms first, they get a separate account with that address, and the reset refuses
-to run. The dry run shows whether `user-demo` is linked yet. Once it is linked, the reset refuses to
-change its email.
+The link trigger has to be applied to the Supabase project for step 2 to work. The dry run shows
+whether `user-demo` is linked yet. Once it is linked, the reset refuses to change its email.
+
+**If the presenter confirmed first**, the trigger made an extra `users` row with that address, and the
+reset refuses to run. To recover, someone with the Supabase SQL editor does the following:
+1. Find the extra row: `select id, auth_user_id from users where lower(email) = lower('<presenter address>') and id <> 'user-demo';`
+2. Delete it and what it owns, in one transaction (type the address in the editor, never in a file):
+   ```sql
+   begin;
+   delete from approvals       where user_id = '<extra id>';
+   delete from purchases       where user_id = '<extra id>';
+   delete from standing_orders where user_id = '<extra id>';
+   delete from mandates        where user_id = '<extra id>';
+   delete from cards           where user_id = '<extra id>';
+   delete from users           where id      = '<extra id>';
+   commit;
+   ```
+3. Run `npm run reset -- --yes`, so `user-demo` gets the address.
+4. Link the sign-in by hand, because confirming again doesn't fire the trigger:
+   `update users set auth_user_id = '<auth_user_id from step 1>' where id = 'user-demo' and auth_user_id is null;`
+
+The presenter then signs in as `user-demo`. Run `npm run reset` (dry run) to check that it says
+"sign-in linked".
 
 ## Connect the chat agent (MCP)
 

@@ -217,7 +217,8 @@ async function main(): Promise<number> {
   ]);
 
   printDemoAccount(before);
-  if (before !== null && before.email !== email) {
+  // Case is ignored, like the link trigger and emailTakenByAnotherUser(): only another address counts as a change.
+  if (before !== null && before.email.toLowerCase() !== email.toLowerCase()) {
     console.log(`note: DEMO_USER_EMAIL differs from ${DEMO_USER}'s current email, so the reset would change it.`);
     if (before.auth_user_id !== null) {
       console.error(
@@ -234,7 +235,8 @@ async function main(): Promise<number> {
   if (emailTaken) {
     console.error(
       "DEMO_USER_EMAIL already belongs to another user (most likely the presenter verified it before " +
-        `${DEMO_USER} had it), so reset_demo() would fail. Ask Ujera. Nothing was changed.`,
+        `${DEMO_USER} had it), so reset_demo() would fail. Nothing was changed.\n` +
+        'To recover, follow "If the presenter confirmed first" in the README.',
     );
     return 1;
   }
