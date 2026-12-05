@@ -20,10 +20,12 @@ function isMockToken(value: string): boolean {
   return value.startsWith("mock-");
 }
 
-export function encryptToken(plain: string, key: Buffer = loadKey()): string {
+// The key is loaded only when a real token needs it, so the mock flow works
+// without CARD_TOKEN_KEY.
+export function encryptToken(plain: string, key?: Buffer): string {
   if (isMockToken(plain)) return plain;
   const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const cipher = createCipheriv("aes-256-gcm", key ?? loadKey(), iv);
   const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return PREFIX + Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString("base64");
 }
