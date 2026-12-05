@@ -37,6 +37,7 @@ const reasonCode = z.enum([
   "order_expired",
   "out_of_stock",
   "payment_failed",
+  "mandate_inactive", // added by Ilo (I1)
 ] satisfies ReasonCode[]);
 
 const PRODUCT_COLUMNS = "source, standing_order_id, product_id, product_name, shop_id, charged_total";

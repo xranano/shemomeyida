@@ -19,8 +19,9 @@ const POLL_MS = 3000;
 const QUICK_STEPS_GEL = [-50, -10, 10, 50];
 
 function watcherText(w: WatcherResult): string {
+  // The raw error stays in the server log; the screen may be on a projector.
   return "error" in w
-    ? `დამკვირვებელი: შეცდომა (${w.error})`
+    ? "დამკვირვებელი ვერ გაეშვა. ფასი შენახულია, სცადე ცვლილება თავიდან."
     : `დამკვირვებელი: შემოწმდა ${w.checked}, ყიდვა ${w.fired}`;
 }
 
@@ -30,12 +31,16 @@ export function PriceEditor() {
   const [orders, setOrders] = useState<ShopOrder[]>([]);
   const [last, setLast] = useState<LastChange | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/shop/admin", { cache: "no-store" });
-    if (res.status === 401) return router.refresh(); // session ended: back to login
-    if (!res.ok) return;
+    const res = await fetch("/api/shop/admin", { cache: "no-store" }).catch(() => null);
+    if (res?.status === 401) return router.refresh(); // session ended: back to login
+    if (!res?.ok) return setLoadFailed(true);
     const data = (await res.json()) as { products: ShopProduct[]; orders: ShopOrder[] };
+    setLoadFailed(false);
+    setLoaded(true);
     setProducts(data.products);
     setOrders(data.orders);
   }, [router]);
@@ -52,9 +57,9 @@ export function PriceEditor() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "update", product_id: product.id, ...changes }),
-    });
+    }).catch(() => null);
     setBusyId(null);
-    if (!res.ok) {
+    if (!res?.ok) {
       setLast({ text: `${product.name}: ცვლილება ვერ შეინახა`, error: true });
       return;
     }
@@ -65,12 +70,12 @@ export function PriceEditor() {
 
   async function reset() {
     if (!confirm("აღვადგინო საწყისი კატალოგი და წავშალო შეკვეთები?")) return;
-    await fetch("/api/shop/admin", {
+    const res = await fetch("/api/shop/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "reset" }),
-    });
-    setLast({ text: "კატალოგი აღდგა" });
+    }).catch(() => null);
+    setLast(res?.ok ? { text: "კატალოგი აღდგა" } : { text: "კატალოგი ვერ აღდგა. სცადე თავიდან.", error: true });
     await load();
   }
 
@@ -110,6 +115,17 @@ export function PriceEditor() {
           "ყოველი ცვლილება ავტომატურად უშვებს დამკვირვებელს."
         )}
       </div>
+
+      {loadFailed && (
+        <p role="alert" className="mt-4 rounded bg-red-50 p-3 text-sm text-red-800">
+          კატალოგი ვერ ჩაიტვირთა. ვცდით ხელახლა რამდენიმე წამში.
+        </p>
+      )}
+      {!loadFailed && products.length === 0 && (
+        <p className="mt-4 text-sm text-neutral-500">
+          {loaded ? "კატალოგი ცარიელია. დააჭირე „საწყისი მდგომარეობა“." : "პროდუქტები იტვირთება…"}
+        </p>
+      )}
 
       <table className="mt-4 w-full text-sm">
         <thead>

@@ -31,7 +31,7 @@ export default async function SignUpPage() {
       <AuthDivider />
       <p className="m-0 text-center text-[15px] text-muted">
         უკვე გაქვს ანგარიში?{" "}
-        <Link href="/sign-in" className="font-semibold text-violet-ink no-underline hover:underline">
+        <Link href="/sign-in" className="inline-block py-3 font-semibold text-violet-ink no-underline hover:underline">
           შესვლა
         </Link>
       </p>

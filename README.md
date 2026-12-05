@@ -20,6 +20,53 @@ the shops over HTTP at `${APP_URL}/api/shop`, as it would a real shop.
 
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
+### Reset the demo between rehearsals
+
+```bash
+npm run reset            # dry run: shows what would be wiped, changes nothing
+npm run reset -- --yes   # stop `npm run watcher` first, and tell the team
+```
+
+It calls `reset_demo()` on the database in `.env` (needs `DEMO_USER_EMAIL`). It wipes purchases,
+standing orders, approvals, shop orders, audit rows and used email links **for every user**, copies
+`seed_products` back into `products`, and re-signs `mandate-demo` (1000.00 ₾ a month, `shop-a` and
+`shop-b`) on the demo user's active card. The demo user's MCP secret, sign-in link and saved card are
+kept. It prints every check, and exits with 1 if any fails or the whole run took more than 10 s. If
+`DEMO_USER_EMAIL` differs from the demo user's current email, `--yes` refuses; add `--new-email` only
+to change it on purpose.
+
+**The demo account is `user-demo`, and `DEMO_USER_EMAIL` is the presenter's sign-in address.** Order
+matters:
+1. Put the presenter's address in `DEMO_USER_EMAIL` and run `npm run reset -- --yes`, so `user-demo`
+   has that address.
+2. Only then does the presenter sign up with it and confirm the email. The link trigger
+   (`20261205000300_link_verified_auth_users.sql`) then links the sign-in to `user-demo`, which keeps
+   its MCP secret, card and mandate.
+
+The link trigger has to be applied to the Supabase project for step 2 to work. The dry run shows
+whether `user-demo` is linked yet. Once it is linked, the reset refuses to change its email.
+
+**If the presenter confirmed first**, the trigger made an extra `users` row with that address, and the
+reset refuses to run. To recover, someone with the Supabase SQL editor does the following:
+1. Find the extra row: `select id, auth_user_id from users where lower(email) = lower('<presenter address>') and id <> 'user-demo';`
+2. Delete it and what it owns, in one transaction (type the address in the editor, never in a file):
+   ```sql
+   begin;
+   delete from approvals       where user_id = '<extra id>';
+   delete from purchases       where user_id = '<extra id>';
+   delete from standing_orders where user_id = '<extra id>';
+   delete from mandates        where user_id = '<extra id>';
+   delete from cards           where user_id = '<extra id>';
+   delete from users           where id      = '<extra id>';
+   commit;
+   ```
+3. Run `npm run reset -- --yes`, so `user-demo` gets the address.
+4. Link the sign-in by hand, because confirming again doesn't fire the trigger:
+   `update users set auth_user_id = '<auth_user_id from step 1>' where id = 'user-demo' and auth_user_id is null;`
+
+The presenter then signs in as `user-demo`. Run `npm run reset` (dry run) to check that it says
+"sign-in linked".
+
 ## Connect the chat agent (MCP)
 
 The demo agent is **Claude Code**, connected to the wallet's MCP server at `/api/mcp`.

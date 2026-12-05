@@ -9,22 +9,22 @@ export const dynamic = "force-dynamic";
 
 const CARD_NOTICES: Record<string, { text: string; ok: boolean }> = {
   saved: { text: "ბარათი შენახულია.", ok: true },
-  failed: { text: "ბარათი ვერ შევინახეთ. სცადე თავიდან.", ok: false },
-  start_failed: { text: "ბარათის შენახვა ვერ დავიწყეთ. სცადე თავიდან.", ok: false },
+  failed: { text: "ბარათის შენახვა ვერ მოხერხდა. სცადე ხელახლა.", ok: false },
+  start_failed: { text: "ბარათის დამატება ვერ მოხერხდა. სცადე ხელახლა.", ok: false },
 };
 
 const MANDATE_NOTICES: Record<string, { text: string; ok: boolean }> = {
-  signed: { text: "მანდატი ხელმოწერილია. აგენტი ახლა მხოლოდ ამ წესების შიგნით მოქმედებს.", ok: true },
-  agree: { text: "ხელმოწერამდე მონიშნე თანხმობა.", ok: false },
-  limit: { text: "თვიური ლიმიტი უნდა იყოს დადებითი რიცხვი.", ok: false },
+  signed: { text: "შესყიდვების წესები დადასტურებულია. აგენტი მხოლოდ შენ მიერ განსაზღვრული წესების ფარგლებში იმოქმედებს.", ok: true },
+  agree: { text: "წესების გასააქტიურებლად მონიშნე თანხმობის ველი.", ok: false },
+  limit: { text: "თვიური ხარჯვის ლიმიტი 0 ლარზე მეტი უნდა იყოს.", ok: false },
   shops: { text: "აირჩიე ერთი მაღაზია მაინც.", ok: false },
-  expiry: { text: "მოქმედების ვადა მომავალში უნდა იყოს.", ok: false },
-  no_card: { text: "ჯერ შეინახე ბარათი.", ok: false },
-  failed: { text: "მანდატი ვერ შევინახეთ. სცადე თავიდან.", ok: false },
+  expiry: { text: "მოქმედების ვადად აირჩიე მომავალი თარიღი.", ok: false },
+  no_card: { text: "ჯერ დაამატე საბანკო ბარათი.", ok: false },
+  failed: { text: "შესყიდვების წესები ვერ შევინახეთ. სცადე ხელახლა.", ok: false },
 };
 
 const PROVIDERS: Record<string, string> = {
-  mock: "სატესტო",
+  mock: "სატესტო ბარათი",
   flitt: "Flitt",
   tbc: "TBC",
 };
@@ -35,7 +35,7 @@ function brand(masked: string | null): string {
   const first = masked?.replace(/\D/g, "")[0];
   if (first === "4") return "Visa";
   if (first === "5" || first === "2") return "Mastercard";
-  return "ბარათი";
+  return "საბანკო ბარათი";
 }
 
 function lastFour(masked: string | null): string {
@@ -129,7 +129,7 @@ function Step({ n, done, current, children }: { n: number; done: boolean; curren
 }
 
 const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 transition-colors duration-150 focus-within:border-violet";
-const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-lg font-semibold text-ink outline-none";
+const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-lg font-semibold text-ink outline-none";
 
 export default async function SetupPage({
   searchParams,
@@ -151,39 +151,39 @@ export default async function SetupPage({
   const allowed = new Set(mandate?.allowed_shops ?? SHOPS.map((s) => s.id));
 
   return (
-    <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-8 pb-[72px] pt-12">
+    <main className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 pb-14 pt-7 sm:px-5 md:gap-8 md:px-8 md:pb-[72px] md:pt-12">
       <div className="flex max-w-[700px] flex-col gap-2.5">
-        <p className="m-0 text-sm font-semibold text-violet">ორი ნაბიჯი</p>
-        <h1 className="m-0 text-[32px] font-bold leading-[1.2]">ბარათი და მანდატი</h1>
+        <p className="m-0 text-sm font-semibold text-violet">ორი მარტივი ნაბიჯი</p>
+        <h1 className="m-0 text-[26px] font-bold sm:text-[32px] leading-[1.2]">ბარათი და შესყიდვების წესები</h1>
         <p className="m-0 text-base leading-[1.6] text-body">
-          ბარათს ერთხელ ინახავ, მანდატს ერთხელ აწერ ხელს. ამის შემდეგ აგენტი მხოლოდ ამ წესების შიგნით მოქმედებს.
+          დაამატე საბანკო ბარათი და განსაზღვრე შესყიდვების წესები. ამის შემდეგ აგენტი შენ ნაცვლად შეძლებს შესყიდვის დავალებების შესრულებას მხოლოდ შენ მიერ დადგენილი პირობების ფარგლებში.
         </p>
       </div>
 
-      <ol aria-label="ნაბიჯები" className="m-0 flex list-none flex-wrap items-center gap-3 p-0">
+      <ol aria-label="ნაბიჯები" className="m-0 flex list-none flex-col items-start gap-2.5 p-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         <Step n={1} done={!!card} current={!card}>
-          {card ? "ბარათი შენახულია" : "ბარათის შენახვა"}
+          {card ? "ბარათი შენახულია" : "ბარათის დამატება"}
         </Step>
-        <li aria-hidden className="h-0.5 w-12 bg-field" />
+        <li aria-hidden className="hidden h-0.5 w-12 bg-field sm:block" />
         <Step n={2} done={!!mandate} current={!!card && !mandate}>
-          {mandate ? "მანდატი ხელმოწერილია" : "მანდატის ხელმოწერა"}
+          {mandate ? "შესყიდვების წესები დადასტურებულია" : "შესყიდვების წესების დადასტურება"}
         </Step>
       </ol>
 
       {cardNotice && <Notice notice={cardNotice} />}
       {mandateNotice && <Notice notice={mandateNotice} />}
 
-      <div className="flex flex-wrap items-start gap-7">
-        <section aria-labelledby="card-h" className="flex flex-[1_1_340px] flex-col gap-5 rounded-[20px] border border-line bg-white p-7">
+      <div className="flex flex-wrap items-start gap-5 md:gap-7">
+        <section aria-labelledby="card-h" className="flex flex-[1_1_340px] flex-col gap-5 rounded-[20px] border border-line bg-white p-5 sm:p-7">
           <h2 id="card-h" className="m-0 text-xl font-bold">
-            1 · ბარათი
+            1 · საბანკო ბარათი
           </h2>
           {card ? (
             <>
-              <div className="relative box-border flex aspect-[1.6] flex-col justify-between overflow-hidden rounded-[18px] bg-sky p-6 text-night">
-                <div className="flex items-center justify-between">
+              <div className="relative box-border flex aspect-[1.6] flex-col justify-between overflow-hidden rounded-[18px] bg-sky p-5 text-night sm:p-6">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-[15px] font-bold">{brand(card.maskedCard)}</span>
-                  <span className="rounded-full bg-night px-2.5 py-1 text-xs font-semibold text-sky-soft">ტოკენი შენახულია</span>
+                  <span className="rounded-full bg-night px-2.5 py-1 text-right text-xs font-semibold text-sky-soft">უსაფრთხოდ შენახულია</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-[26px] font-bold tracking-[0.06em]">{lastFour(card.maskedCard)}</span>
@@ -191,8 +191,8 @@ export default async function SetupPage({
                 </div>
               </div>
               <p className="m-0 text-[15px] leading-[1.6] text-body">
-                ბარათი შენახულია გადახდის პროვაიდერის დაცულ გვერდზე. ნომერს ვერც ჩვენ ვხედავთ და ვერც აგენტი: ვინახავთ
-                მხოლოდ ტოკენს.
+                შენი ბარათის მონაცემები დაცულად ინახება გადახდის პროვაიდერთან. ბარათის სრულ მონაცემებზე წვდომა არ აქვს არც „შემომეყიდას“
+                და არც AI აგენტს.
               </p>
               <form action={startCardSaveAction}>
                 <button
@@ -206,18 +206,18 @@ export default async function SetupPage({
           ) : (
             <>
               <div className="box-border flex aspect-[1.6] flex-col items-center justify-center gap-2 rounded-[18px] border-[1.5px] border-dashed border-field p-6 text-center text-muted">
-                <span className="text-[15px] font-semibold">ბარათი ჯერ არ არის შენახული</span>
+                <span className="text-[15px] font-semibold">საბანკო ბარათი ჯერ არ გაქვს დამატებული</span>
               </div>
               <p className="m-0 text-[15px] leading-[1.6] text-body">
-                ბარათს გადახდის პროვაიდერის დაცულ გვერდზე შეიყვან. ნომერს ვერც ჩვენ ვნახავთ და ვერც აგენტი: ვინახავთ
-                მხოლოდ ტოკენს.
+                ბარათის მონაცემებს გადახდის პროვაიდერის დაცულ გვერდზე შეიყვან. ბარათის სრულ მონაცემებზე წვდომა არ ექნება არც „შემომეყიდას“
+                და არც AI აგენტს.
               </p>
               <form action={startCardSaveAction}>
                 <button
                   type="submit"
                   className="press min-h-11 cursor-pointer rounded-xl border-0 bg-violet px-[18px] text-[15px] font-semibold text-white hover:bg-violet-hover"
                 >
-                  ბარათის შენახვა
+                  ბარათის დამატება
                 </button>
               </form>
             </>
@@ -226,10 +226,10 @@ export default async function SetupPage({
 
         <section
           aria-labelledby="mandate-h"
-          className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 rounded-[20px] border border-line bg-white p-7"
+          className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 rounded-[20px] border border-line bg-white p-5 sm:p-7"
         >
           <h2 id="mandate-h" className="m-0 text-xl font-bold">
-            2 · მანდატი
+            2 · შესყიდვების წესები
           </h2>
 
           {mandate && <MandateSummary mandate={mandate} budget={budget} />}
@@ -238,7 +238,7 @@ export default async function SetupPage({
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <label htmlFor="limit" className="text-sm font-semibold">
-                  თვიური ლიმიტი
+                  თვიური ხარჯვის ლიმიტი
                 </label>
                 <div className={FIELD}>
                   <input id="limit" name="limit" type="text" inputMode="decimal" defaultValue={limitValue} required className={INPUT} />
@@ -247,7 +247,7 @@ export default async function SetupPage({
               </div>
               <div className="flex flex-col gap-2">
                 <label htmlFor="expiry" className="text-sm font-semibold">
-                  მოქმედების ვადა
+                  წესების მოქმედების ვადა
                 </label>
                 <div className={FIELD}>
                   <input id="expiry" name="expiry" type="date" defaultValue={expiryValue} required className={INPUT} />
@@ -277,30 +277,30 @@ export default async function SetupPage({
             </fieldset>
 
             <div className="flex flex-col gap-3 border-t border-line-soft pt-5 text-body">
-              <span className="text-[13px] font-semibold text-violet-ink">აგენტი ვერ შეძლებს</span>
+              <span className="text-[13px] font-semibold text-violet-ink">კონტროლი შენს ხელშია</span>
               <div className="grid grid-cols-1 gap-3 text-sm leading-[1.5] sm:grid-cols-3">
-                <span>მანდატის შექმნას ან გაზრდას</span>
-                <span>ბრძანების თავად გააქტიურებას</span>
-                <span>ბარათის ნომრის ნახვას</span>
+                <span>აგენტი ვერ შექმნის ან შეცვლის შენს შესყიდვების წესებს.</span>
+                <span>აგენტი ვერ გაააქტიურებს დავალებას შენი თანხმობის გარეშე.</span>
+                <span>აგენტი ვერ ნახავს შენი ბარათის სრულ მონაცემებს.</span>
               </div>
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-[1.5] text-body">
               <input type="checkbox" name="agree" required className="mt-0.5 h-5 w-5 flex-none accent-violet" />
-              ვეთანხმები, რომ ბარათიდან თანხა ჩამოიჭრება მხოლოდ ამ მანდატის ფარგლებში და ყოველ შესყიდვაზე მივიღებ
-              ელფოსტას.
+              თანახმა ვარ, ჩემი ბარათიდან თანხა ჩამოიჭრას მხოლოდ ჩემ მიერ დადასტურებული შესყიდვის დავალებების შესასრულებლად და ჩემ მიერ განსაზღვრული შესყიდვების წესების ფარგლებში. ყოველი შესყიდვის შესახებ მივიღებ შეტყობინებას
+              ელფოსტაზე.
             </label>
 
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={!card}
-                className="press min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-[52px] w-full cursor-pointer rounded-xl border-0 bg-violet px-7 py-3 sm:w-auto text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {mandate ? "ახალი მანდატის ხელმოწერა" : "მანდატის ხელმოწერა"}
+                {mandate ? "შესყიდვების წესების გააქტიურება" : "შესყიდვების წესების გააქტიურება"}
               </button>
               <span className="text-sm text-muted">
-                {card ? "ნებისმიერ დროს შეგიძლია გააუქმო" : "ჯერ შეინახე ბარათი"}
+                {card ? "შესყიდვების წესების გაუქმება ნებისმიერ დროს შეგიძლია." : "ჯერ დაამატე საბანკო ბარათი"}
               </span>
             </div>
           </form>
