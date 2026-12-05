@@ -17,6 +17,14 @@ npm run watcher        # in a second terminal: pings the watcher every 5 s
 
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
+## Connect a chat client (MCP)
+
+1. Generate a secret (`openssl rand -hex 24`) and set `MCP_USER_KEYS="<secret>:user-demo"` in `.env`.
+2. The server is at `/api/mcp`. Clients that accept headers send `Authorization: Bearer <secret>`;
+   clients that take only a URL use `https://<host>/api/mcp?key=<secret>`.
+3. Locally, test with `npx @modelcontextprotocol/inspector`. To reach your laptop from a chat client
+   before Vercel is set up, run a tunnel such as `cloudflared tunnel --url http://localhost:3000`.
+
 ## Stack
 
 Next.js (App Router, TypeScript) · Tailwind · Supabase (Postgres + sign-in) ·
