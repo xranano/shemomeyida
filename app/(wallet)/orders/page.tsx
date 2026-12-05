@@ -11,29 +11,29 @@ import { listOrders, type OrderRow } from "./data";
 export const dynamic = "force-dynamic";
 
 const STATUS: Record<OrderRow["status"], { label: string; tone: Tone }> = {
-  pending_confirmation: { label: "ელოდება დადასტურებას", tone: "violet" },
+  pending_confirmation: { label: "დადასტურების მოლოდინში", tone: "violet" },
   active: { label: "აქტიური", tone: "sky" },
-  paused: { label: "პაუზაზე", tone: "neutral" },
+  paused: { label: "შეჩერებული", tone: "neutral" },
   cancelled: { label: "გაუქმებული", tone: "neutral" },
-  done: { label: "შესრულდა", tone: "sky" },
+  done: { label: "შესრულებული", tone: "sky" },
 };
 
 const ERRORS: Record<string, { title: string; text: string }> = {
   stale: {
-    title: "ბრძანება უკვე შეიცვალა",
-    text: "სანამ ღილაკს დააჭერდი, ბრძანების სტატუსი სხვაგან შეიცვალა. ქვემოთ ახლანდელი მდგომარეობაა — სცადე თავიდან.",
+    title: "დავალების სტატუსი შეიცვალა",
+    text: "დავალების სტატუსი ამასობაში შეიცვალა. შეამოწმე მიმდინარე სტატუსი და სცადე ხელახლა.",
   },
   db: {
     title: "ცვლილება ვერ შევინახეთ",
-    text: "კავშირი ვერ დამყარდა. ბრძანება უცვლელია — სცადე თავიდან რამდენიმე წამში.",
+    text: "კავშირი ვერ დამყარდა. შენი დავალება უცვლელია. სცადე ხელახლა რამდენიმე წამში.",
   },
 };
 
 const FILTERS = [
   { key: "all", label: "ყველა" },
   { key: "active", label: "აქტიური" },
-  { key: "paused", label: "პაუზაზე" },
-  { key: "done", label: "დასრულებული" },
+  { key: "paused", label: "შეჩერებული" },
+  { key: "done", label: "შესრულებული" },
   { key: "cancelled", label: "გაუქმებული" },
 ] as const;
 type FilterKey = (typeof FILTERS)[number]["key"];
@@ -77,11 +77,11 @@ function PendingOrder({ order }: { order: OrderRow }) {
   const shops = order.mandates?.allowed_shops ?? [];
   const facts: [string, string, string?][] = [
     ["პროდუქტი", `${order.model}, ახალი`],
-    ["პირობა", `ჯამი ≤ ${gelPlain(order.max_total)}`],
-    ["მაქს. ჯამი, მიტანით", formatGel(order.max_total), "text-sky-soft"],
+    ["შესყიდვის პირობა", `ჯამი ≤ ${gelPlain(order.max_total)}`],
+    ["მაქს. ხარჯი მიტანის ჩათვლით", formatGel(order.max_total), "text-sky-soft"],
     ["ვადა", dateDots(order.deadline)],
-    ["მაღაზიები", shops.length ? shops.map(shopName).join(", ") : "—"],
-    ["შესყიდვები", `მაქს. ${order.max_purchases}`],
+    ["ნებადართული მაღაზიები", shops.length ? shops.map(shopName).join(", ") : "—"],
+    ["შესყიდვების რაოდენობა", `მაქს. ${order.max_purchases}`],
   ];
   return (
     <section
@@ -91,13 +91,13 @@ function PendingOrder({ order }: { order: OrderRow }) {
       <div className="relative flex flex-wrap items-stretch gap-8">
         <div className="flex flex-[1_1_380px] flex-col gap-4">
           <StatusTag tone="lilac" className="self-start text-sm">
-            ელოდება შენს დადასტურებას
+            დადასტურების მოლოდინში
           </StatusTag>
           <h2 id={`pending-${order.id}`} className="m-0 text-[26px] font-bold">
             {order.model}
           </h2>
           <blockquote className="m-0 p-0 text-[19px] leading-[1.6] text-night-quote">„{order.description}“</blockquote>
-          <span className="text-sm text-faint">შენი სიტყვები ჩატიდან · {clock.format(new Date(order.created_at))}</span>
+          <span className="text-sm text-faint">შენი დავალება ჩატიდან · {clock.format(new Date(order.created_at))}</span>
         </div>
         <div className="flex flex-[1_1_440px] flex-col gap-5">
           <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4">
@@ -150,7 +150,7 @@ function OrderActions({ order }: { order: OrderRow }) {
           move="pause"
           className="min-h-11 rounded-[10px] border-[1.5px] border-field bg-white px-4 text-sm text-ink hover:bg-surface"
         >
-          პაუზა
+          დროებით შეჩერება
         </MoveButton>{" "}
         {cancel}
       </>
@@ -164,7 +164,7 @@ function OrderActions({ order }: { order: OrderRow }) {
           move="resume"
           className="min-h-11 rounded-[10px] border-0 bg-violet px-4 text-sm text-white hover:bg-violet-hover"
         >
-          განახლება
+          ხელახლა გააქტიურება
         </MoveButton>{" "}
         {cancel}
       </>
@@ -173,7 +173,7 @@ function OrderActions({ order }: { order: OrderRow }) {
   if (order.status === "done") {
     return (
       <Link href="/" className="inline-block py-3 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
-        აქტივობაში →
+        აქტივობის ნახვა →
       </Link>
     );
   }
@@ -209,15 +209,15 @@ export default async function OrdersPage({
     <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-8 pb-[72px] pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex max-w-[640px] flex-col gap-2.5">
-          <p className="m-0 text-sm font-semibold text-violet">მანდატის შიგნით</p>
-          <h1 className="m-0 text-[32px] font-bold leading-[1.2]">მუდმივი ბრძანებები</h1>
+          <p className="m-0 text-sm font-semibold text-violet">შენი შესყიდვების წესების ფარგლებში</p>
+          <h1 className="m-0 text-[32px] font-bold leading-[1.2]">შესყიდვის დავალებები</h1>
           <p className="m-0 text-base leading-[1.6] text-body">
-            ბრძანებას აგენტი ჩატში ადგენს, მაგრამ ის მხოლოდ შენი დადასტურების შემდეგ ამოქმედდება.
+            უთხარი აგენტს, რისი შეძენა გსურს და რა პირობებით. დავალება მხოლოდ შენი დადასტურების შემდეგ გააქტიურდება.
           </p>
         </div>
         {budget && (
           <div className="flex flex-col items-end gap-1">
-            <span className="text-sm text-muted">მანდატში დარჩა</span>
+            <span className="text-sm text-muted">დარჩენილი ბიუჯეტი</span>
             <span className="text-[28px] font-bold tabular-nums">{formatGel(budget.remaining)}</span>
           </div>
         )}
@@ -232,9 +232,9 @@ export default async function OrdersPage({
             ბრძანების შედგენა.
           </EmptyState>
         ) : (
-          <EmptyState title="ბრძანებები ჯერ არ არის">
-            სთხოვე აგენტს, მაგალითად: „იყიდე AirPods, როცა ფასი 450 ლარზე დაბლა ჩამოვა“. ბრძანება აქ გამოჩნდება
-            დასადასტურებლად.
+          <EmptyState title="შესყიდვის დავალებები ჯერ არ გაქვს">
+            უთხარი აგენტს, რისი შეძენა გსურს. მაგალითად: „მიყიდე AirPods, როცა ფასი 450 ლარზე ნაკლები იქნება“. შენი დავალება აქ გამოჩნდება
+            და შეძლებ მის დადასტურებას.
           </EmptyState>
         )
       ) : (
@@ -247,7 +247,7 @@ export default async function OrdersPage({
             <section aria-labelledby="list-h" className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="list-h" className="m-0 text-[22px] font-bold">
-                  ყველა ბრძანება
+                  ყველა დავალება
                 </h2>
                 <nav aria-label="ფილტრი" className="flex flex-wrap gap-1.5 rounded-xl bg-surface p-1">
                   {FILTERS.filter((f) => f.key === "all" || counts[f.key] > 0).map((f) => {
@@ -272,12 +272,12 @@ export default async function OrdersPage({
                 <table className="w-full min-w-[860px] border-collapse text-[15px]">
                   <thead>
                     <tr className="text-left text-[13px] text-muted">
-                      <th scope="col" className={`${CELL} px-6 font-semibold`}>ბრძანება</th>
-                      <th scope="col" className={`${CELL} font-semibold`}>პირობა</th>
-                      <th scope="col" className={`${CELL} font-semibold`}>მაქს. ჯამი</th>
+                      <th scope="col" className={`${CELL} px-6 font-semibold`}>დავალება</th>
+                      <th scope="col" className={`${CELL} font-semibold`}>შესყიდვის პირობა</th>
+                      <th scope="col" className={`${CELL} font-semibold`}>მაქს. ხარჯი</th>
                       <th scope="col" className={`${CELL} font-semibold`}>ვადა</th>
                       <th scope="col" className={`${CELL} font-semibold`}>სტატუსი</th>
-                      <th scope="col" className={`${CELL} px-6 text-right font-semibold`}>მოქმედება</th>
+                      <th scope="col" className={`${CELL} px-6 text-right font-semibold`}>მართვა</th>
                     </tr>
                   </thead>
                   <tbody className="[&>tr:last-child>td]:border-b-0">

@@ -20,12 +20,12 @@ export interface EmailMessage {
 
 /** A Georgian sentence for each gateway reason code. */
 export const REASON_KA: Record<ReasonCode, string> = {
-  over_limit: "თანხა აჭარბებს შენ მიერ დაშვებულ ლიმიტს.",
-  wrong_product: "პროდუქტი არ ემთხვევა ბრძანებაში მითითებულ მოდელს ან მდგომარეობას.",
-  shop_not_allowed: "ეს მაღაზია არ არის შენს დაშვებულ მაღაზიებში.",
+  over_limit: "თანხა აჭარბებს შენ მიერ განსაზღვრულ ლიმიტს.",
+  wrong_product: "პროდუქტის მოდელი ან მდგომარეობა არ შეესაბამება შენს შესყიდვის დავალებას.",
+  shop_not_allowed: "ეს მაღაზია არ შედის შენ მიერ ნებადართული მაღაზიების სიაში.",
   flagged_content: "პროდუქტის აღწერაში აგენტისთვის განკუთვნილი ინსტრუქცია აღმოჩნდა.",
-  order_not_confirmed: "ბრძანება ჯერ არ არის დადასტურებული.",
-  order_expired: "ბრძანების ვადა ამოიწურა.",
+  order_not_confirmed: "შესყიდვის დავალება ჯერ არ არის დადასტურებული.",
+  order_expired: "შესყიდვის დავალების ვადა ამოიწურა.",
   out_of_stock: "პროდუქტი აღარ არის მარაგში.",
   payment_failed: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
 };

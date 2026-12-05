@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 
 const NAV = [
   { href: "/", label: "აქტივობა" },
-  { href: "/orders", label: "ბრძანებები" },
-  { href: "/setup", label: "მანდატი და ბარათი" },
+  { href: "/orders", label: "შესყიდვის დავალებები" },
+  { href: "/setup", label: "შესყიდვების წესები და ბარათი" },
 ];
 
 /** "4444 33** **** 6666" or "•••• 6666" → "•••• 6666". */

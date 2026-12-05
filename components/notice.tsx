@@ -53,8 +53,8 @@ export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeH
       <div className="text-5xl" aria-hidden>
         🔌
       </div>
-      <h1 className="mt-4 text-2xl font-semibold">რაღაც ვერ გამოვიდა</h1>
-      <p className="mt-2 text-neutral-500">მონაცემები ვერ ჩაიტვირთა. სცადე თავიდან რამდენიმე წამში.</p>
+      <h1 className="mt-4 text-2xl font-semibold">დაფიქსირდა შეცდომა</h1>
+      <p className="mt-2 text-neutral-500">მონაცემები ვერ ჩაიტვირთა. სცადე ხელახლა რამდენიმე წამში.</p>
       <div className="mt-6 flex justify-center gap-3">
         {reset && (
           <button
@@ -62,7 +62,7 @@ export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeH
             onClick={reset}
             className="press rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
           >
-            თავიდან ცდა
+            ხელახლა ცდა
           </button>
         )}
         <Link href={homeHref} className="press rounded-md border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100">
