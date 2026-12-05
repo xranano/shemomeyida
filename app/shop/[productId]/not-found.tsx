@@ -5,7 +5,7 @@ export default function ProductNotFound() {
   return (
     <>
       <ShopHeader />
-      <NotFoundPage homeHref="/shop" homeLabel="ყველა პროდუქტი" />
+      <NotFoundPage homeHref="/shop" homeLabel="ყველა პროდუქტი" standalone={false} />
     </>
   );
 }

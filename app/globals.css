@@ -24,3 +24,85 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Wallet design tokens (the შემომეყიდა wallet design canvas). */
+@theme {
+  --color-ink: #0E0F24;
+  --color-night: #08091A;
+  --color-night-2: #23264A;
+  --color-night-line: #3A3D6A;
+  --color-night-text: #C9C8DE;
+  --color-night-quote: #DCDBEE;
+  --color-body: #3A3C58;
+  --color-muted: #5B5D78;
+  --color-faint: #9A9BB8;
+  --color-line: #E4E2EE;
+  --color-line-soft: #ECEAF4;
+  --color-field: #C9C6DA;
+  --color-surface: #F3F2F8;
+  --color-violet: #6D3FE6;
+  --color-violet-ink: #5428C8;
+  --color-violet-hover: #4B22B8;
+  --color-violet-soft: #EEE8FD;
+  --color-lilac: #B48CF0;
+  --color-lilac-soft: #C9B3F5;
+  --color-sky: #00A3E0;
+  --color-sky-ink: #005F86;
+  --color-sky-logo: #0089BF;
+  --color-sky-soft: #7FD3F2;
+  --color-orange: #E8590C;
+  --color-orange-ink: #A63A06;
+}
+
+.wallet-font {
+  font-family: var(--font-gsans), var(--font-mersad), system-ui, sans-serif;
+}
+.logo-font {
+  font-family: var(--font-sonata), var(--font-mersad), serif;
+}
+
+/* Interaction polish (emil-design-eng): strong ease-out, press feedback, gentle entrances. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Anything pressable: colour changes ease, the press itself answers at once. */
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* A new activity row fades up a few pixels; rows already on screen keep their key and never replay it. */
+.feed-enter {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 240ms var(--ease-out),
+    background-color 600ms ease;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.wallet-font :focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  .feed-enter {
+    @starting-style {
+      transform: none;
+    }
+  }
+}

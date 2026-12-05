@@ -1,6 +1,6 @@
-import type { PurchaseRequest, PurchaseResult } from "@/lib/contracts";
+import type { PurchaseRequest, PurchaseResult, Tetri } from "@/lib/contracts";
 import { db } from "@/lib/db";
-import { getProduct } from "@/lib/shop/catalog";
+import { getShopItem } from "@/lib/shop/catalog";
 import { shopName } from "@/lib/shop/shops";
 import { actionUrl, linksConfigured } from "./links";
 import { sendEmail, type SendResult } from "./send";
@@ -11,15 +11,21 @@ import { approvalNeeded, purchaseDenied, purchaseMade, type EmailMessage } from 
 //   const result = await decide(request);          // or Ilo's processPurchase()
 //   await notifyPurchase(request, result);
 //
-// approved       -> "purchase made"
+// approved       -> "purchase made" (price split, card, what is left in the mandate)
 // denied         -> "purchase denied", with the reason in Georgian
 // needs_approval -> "approval needed", with signed approve / reject links
 //
 // Call it exactly once per decision. Never throws; a failed email does not
 // fail the purchase. Order confirmation has no email: users confirm in the wallet.
+// Extra details (card, mandate, order) are best effort: if one is missing the
+// row is left out, the email is still sent.
 
 function usingDatabase(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function appUrl(): string {
+  return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 }
 
 /** The user's email: users.email, or DEMO_USER_EMAIL without a database. */
@@ -30,11 +36,61 @@ async function emailFor(userId: string): Promise<string | null> {
   return (data?.email as string | undefined) ?? null;
 }
 
-async function orderDescription(orderId: string | null): Promise<string | null> {
-  if (!orderId || !usingDatabase()) return null;
-  const { data } = await db().from("standing_orders").select("description").eq("id", orderId).maybeSingle();
-  return (data?.description as string | undefined) ?? null;
+interface OrderInfo {
+  description: string;
+  max_total: Tetri;
+  done: boolean;
 }
+
+async function orderInfo(orderId: string | null): Promise<OrderInfo | null> {
+  if (!orderId || !usingDatabase()) return null;
+  const { data } = await db()
+    .from("standing_orders")
+    .select("description, max_total, max_purchases, purchases_made, status")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    description: data.description as string,
+    max_total: data.max_total as Tetri,
+    done: data.status === "done" || (data.purchases_made as number) >= (data.max_purchases as number),
+  };
+}
+
+interface WalletInfo {
+  card_masked: string | null;
+  mandate: { remaining: Tetri; limit: Tetri } | null;
+}
+
+/** The user's active mandate (limit minus this month's spend) and its card. */
+async function walletInfo(userId: string): Promise<WalletInfo> {
+  const none: WalletInfo = { card_masked: null, mandate: null };
+  if (!usingDatabase()) return none;
+  try {
+    const { data: mandate } = await db()
+      .from("mandates")
+      .select("id, card_id, monthly_limit")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .order("signed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const cardQuery = db().from("cards").select("masked_card").eq("user_id", userId).eq("status", "active");
+    const { data: card } = await (mandate?.card_id ? cardQuery.eq("id", mandate.card_id) : cardQuery).limit(1).maybeSingle();
+    let info: WalletInfo["mandate"] = null;
+    if (mandate) {
+      const { data: spent } = await db().rpc("mandate_spent_this_month", { p_mandate_id: mandate.id });
+      const limit = mandate.monthly_limit as Tetri;
+      info = { limit, remaining: Math.max(0, limit - Number(spent ?? 0)) };
+    }
+    return { card_masked: (card?.masked_card as string | undefined) ?? null, mandate: info };
+  } catch {
+    return none;
+  }
+}
+
+/** Approve / reject links last 2 hours, as the email says. */
+const APPROVAL_TTL = 2 * 60 * 60;
 
 export type NotifyResult = SendResult | { ok: false; error: "no_email_address" | "nothing_to_send" };
 
@@ -43,40 +99,55 @@ export async function notifyPurchase(req: PurchaseRequest, result: PurchaseResul
     const to = await emailFor(req.user_id);
     if (!to) return { ok: false, error: "no_email_address" };
 
-    const product = await getProduct(req.product_id);
-    const productName = product?.name ?? req.product_id;
+    const item = await getShopItem(req.product_id);
+    const productName = item?.name ?? req.product_id;
     const shop = shopName(req.shop_id);
-    const catalogTotal = product ? product.price + product.delivery_fee : null;
+    const catalogTotal = item ? item.price + item.delivery_fee : null;
+    const order = await orderInfo(req.standing_order_id);
 
     let message: EmailMessage;
     if (result.decision === "approved") {
+      const total = result.charged_total ?? catalogTotal ?? req.claimed_total;
+      const delivery = item?.delivery_fee ?? 0;
+      const wallet = await walletInfo(req.user_id);
       message = purchaseMade({
         product_name: productName,
         shop_name: shop,
-        total: result.charged_total ?? catalogTotal ?? req.claimed_total,
-        order_description: await orderDescription(req.standing_order_id),
+        price: total - delivery,
+        delivery_fee: delivery,
+        total,
         at: new Date().toISOString(),
+        activity_url: `${appUrl()}/`,
+        order: order && { description: order.description, done: order.done },
+        previous_price: item?.regular_price ?? null,
+        card_masked: wallet.card_masked,
+        mandate: wallet.mandate,
       });
     } else if (result.decision === "denied") {
+      const reason = result.reason ?? "wrong_product";
       message = purchaseDenied({
         product_name: productName,
         shop_name: shop,
-        total: catalogTotal,
-        reason: result.reason ?? "wrong_product",
+        reason,
         message_ka: result.message_ka,
+        flagged_text: reason === "flagged_content" ? (item?.description ?? null) : null,
+        from_standing_order: req.source === "standing_order",
+        details_url: `${appUrl()}/`,
       });
     } else {
       // needs_approval: the links act on the purchase; without a secret, send the user to the wallet.
-      const wallet = process.env.APP_URL ?? "http://localhost:3000";
       const canLink = linksConfigured() && result.purchase_id;
+      const wallet = await walletInfo(req.user_id);
       message = approvalNeeded({
         product_name: productName,
         shop_name: shop,
         total: catalogTotal ?? req.claimed_total,
         reason: result.reason ?? "over_limit",
         message_ka: result.message_ka,
-        approve_url: canLink ? actionUrl("approve_purchase", result.purchase_id!) : wallet,
-        reject_url: canLink ? actionUrl("reject_purchase", result.purchase_id!) : wallet,
+        order_limit: order?.max_total ?? null,
+        mandate_remaining: wallet.mandate?.remaining ?? null,
+        approve_url: canLink ? actionUrl("approve_purchase", result.purchase_id!, APPROVAL_TTL) : `${appUrl()}/`,
+        reject_url: canLink ? actionUrl("reject_purchase", result.purchase_id!, APPROVAL_TTL) : `${appUrl()}/`,
       });
     }
     return await sendEmail(to, message);
