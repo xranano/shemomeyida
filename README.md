@@ -17,6 +17,32 @@ npm run watcher        # in a second terminal: pings the watcher every 5 s
 
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
+## Connect the chat agent (MCP)
+
+The demo agent is **Claude Code**, connected to the wallet's MCP server at `/api/mcp`.
+The server reads the per-user secret **only from a header** (`Authorization: Bearer <secret>`
+or `x-mcp-secret`), never from the URL, so it never lands in logs.
+
+1. Give yourself a secret. Either:
+   - **With the shared database** (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`; ask Ujera privately):
+     generate a secret and its hash with the command in `supabase/seed.sql`, store only the hash in
+     `users.mcp_secret_hash` for `user-demo`, and keep the secret for step 3. Also add it to `.env` as
+     `MCP_USER_KEYS=<secret>:user-demo` so the command in step 3 can read it (this value is ignored by
+     the server while Supabase is configured).
+   - **Without database keys:** `echo "MCP_USER_KEYS=$(openssl rand -hex 24):user-demo" >> .env`.
+     The server uses `MCP_USER_KEYS` only when Supabase is not configured.
+2. Start the app: `npm run dev`
+3. From the repo folder, add the server to Claude Code (local scope, so the secret stays out of git):
+
+   ```bash
+   claude mcp add --transport http shemomeyida http://localhost:3000/api/mcp --header "Authorization: Bearer $(sed -n 's/^MCP_USER_KEYS=\(.*\):user-demo$/\1/p' .env)"
+   ```
+
+4. Run `claude`, type `/mcp` to check it is connected, then ask it to call `whoami`.
+
+Never use `--scope project` here: it would write the secret into `.mcp.json` in this public repo.
+For a deployed server, use the same command with the Vercel URL.
+
 ## Stack
 
 Next.js (App Router, TypeScript) · Tailwind · Supabase (Postgres + sign-in) ·

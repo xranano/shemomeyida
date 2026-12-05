@@ -14,8 +14,9 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 ## P0: the demo fails without these
 
 - [ ] **A1 · MCP server skeleton** · Needs: S1 ✅
-  `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the request.
-  **Done when:** the chat client connects to the deployed URL and lists the tool.
+  `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the `Authorization: Bearer` header (never in the URL, issue #9).
+  Demo agent: **Claude Code**. ✅ Works locally (`whoami` → `user-demo`).
+  **Done when:** Claude Code connects to the deployed (Vercel) URL and lists the tool.
 
 - [ ] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
   `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
