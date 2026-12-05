@@ -30,7 +30,7 @@ function productionDeps(): CallerDeps {
  * Cookie sessions count for POST/PATCH/DELETE only from our own origin (CSRF). Null means 401. Throws when Supabase cannot be asked.
  * Filter every query by `caller.userId`, never by an id the client sent.
  */
-export function getCaller(request: Request): Promise<Caller | null> {
+export async function getCaller(request: Request): Promise<Caller | null> {
   return resolveCaller(request, productionDeps());
 }
 
@@ -40,7 +40,7 @@ export function getCaller(request: Request): Promise<Caller | null> {
  *   const auth = await requireUser(request);
  *   if (!auth.ok) return auth.response;
  */
-export function requireUser(request: Request): Promise<AuthenticateResult> {
+export async function requireUser(request: Request): Promise<AuthenticateResult> {
   return authenticate(request, productionDeps());
 }
 
@@ -50,7 +50,8 @@ export function requireUser(request: Request): Promise<AuthenticateResult> {
  *   const user = await getSessionUser();
  *   if (!user) redirect("/sign-in");
  */
-export function getSessionUser(): Promise<Principal | null> {
+// async: a missing database setting becomes a rejected promise that callers can .catch(), not a throw.
+export async function getSessionUser(): Promise<Principal | null> {
   return sessionUserFrom({ session: sessionCookie, directory: dbUserDirectory() });
 }
 
@@ -65,6 +66,6 @@ export async function requirePageUser(): Promise<Principal> {
 }
 
 /** What the profile page shows: email, and whether a card, mandate and agent secret exist. */
-export function getAccountSummary(user: Principal): Promise<MeResponse> {
+export async function getAccountSummary(user: Principal): Promise<MeResponse> {
   return buildMe(user, dbUserDirectory());
 }
