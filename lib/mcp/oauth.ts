@@ -67,3 +67,27 @@ export async function userIdFromOAuthToken(
   const user = await deps.directory.findByAuthUserId(account.authUserId);
   return user?.userId ?? null;
 }
+
+// Authorization ids from Supabase are UUIDs. Anything else is not passed on.
+const AUTHORIZATION_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+export function isAuthorizationId(value: unknown): value is string {
+  return typeof value === "string" && AUTHORIZATION_ID.test(value);
+}
+
+/** The consent page for one authorization request. */
+export function consentPath(authorizationId: string): string {
+  return `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`;
+}
+
+/**
+ * Where sign-in may send the browser afterwards: only back to the consent page, so `next`
+ * can never become an open redirect. Anything else gives null (the caller uses "/").
+ */
+export function safeConsentReturn(next: unknown): string | null {
+  if (typeof next !== "string") return null;
+  const prefix = "/oauth/consent?authorization_id=";
+  if (!next.startsWith(prefix)) return null;
+  const id = next.slice(prefix.length);
+  return isAuthorizationId(id) ? consentPath(id) : null;
+}

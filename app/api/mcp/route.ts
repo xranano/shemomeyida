@@ -1,5 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { AuthUnavailableError } from "@/lib/auth/ports";
 import { AuthLookupError, resolveUser } from "@/lib/mcp/auth";
+import { looksLikeJwt, userIdFromOAuthToken, wwwAuthenticate } from "@/lib/mcp/oauth";
 import { createMcpServer } from "@/lib/mcp/server";
 
 // Anano (A1): MCP over Streamable HTTP. Stateless: one server and transport per request.
@@ -9,9 +11,11 @@ export const dynamic = "force-dynamic";
 async function handle(request: Request): Promise<Response> {
   let userId: string | null;
   try {
-    userId = await resolveUser(request);
+    // 1. The per-user secret (decision 15), for Claude Code and other clients with headers.
+    // 2. Otherwise a Supabase OAuth token, from a claude.ai / Desktop / mobile connector.
+    userId = (await resolveUser(request)) ?? (await oauthUser(request));
   } catch (err) {
-    if (!(err instanceof AuthLookupError)) throw err;
+    if (!(err instanceof AuthLookupError || err instanceof AuthUnavailableError)) throw err;
     return Response.json(
       { jsonrpc: "2.0", error: { code: -32002, message: "Sign-in check unavailable, try again" }, id: null },
       { status: 503 },
@@ -24,7 +28,8 @@ async function handle(request: Request): Promise<Response> {
         error: { code: -32001, message: "Missing or invalid key" },
         id: null,
       },
-      { status: 401, headers: { "WWW-Authenticate": "Bearer" } },
+      // The header tells Claude where to start the OAuth sign-in (RFC 9728). Only on 401.
+      { status: 401, headers: { "WWW-Authenticate": wwwAuthenticate() } },
     );
   }
 
@@ -43,6 +48,15 @@ async function handle(request: Request): Promise<Response> {
     // With JSON responses the reply is complete here, so release the server.
     void server.close();
   }
+}
+
+/** The Bearer token as a Supabase OAuth access token: the user who approved the connector. */
+async function oauthUser(request: Request): Promise<string | null> {
+  const header = request.headers.get("authorization");
+  if (!header?.toLowerCase().startsWith("bearer ")) return null;
+  const token = header.slice(7).trim();
+  // Per-user secrets are hex, never a JWT: skip the Supabase call for them.
+  return token && looksLikeJwt(token) ? userIdFromOAuthToken(token) : null;
 }
 
 /**

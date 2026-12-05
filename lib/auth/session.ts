@@ -20,12 +20,17 @@ export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & Pass
  * Create one per request (Supabase's rule): it remembers cache headers from its first write.
  */
 export async function cookieSession(): Promise<CookieSession> {
+  const client = await cookieClient();
+  return sessionFrom(client);
+}
+
+async function cookieClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) throw new AuthUnavailableError("NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY must be set");
 
   const cookieStore = await cookies();
-  const client = createServerClient(url, anonKey, {
+  return createServerClient(url, anonKey, {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {
@@ -37,7 +42,9 @@ export async function cookieSession(): Promise<CookieSession> {
       },
     },
   });
+}
 
+function sessionFrom(client: Awaited<ReturnType<typeof cookieClient>>): CookieSession {
   return {
     async getSessionAccount() {
       // getUser() asks the Auth server. getSession() would trust whatever the cookie says.
@@ -103,6 +110,65 @@ export async function cookieSession(): Promise<CookieSession> {
       // Any other "client" error (for example an unknown email) still gets the generic answer.
       if (isClientError(error)) return { ok: true };
       throw unavailable(error);
+    },
+  };
+}
+
+// Anano (MCP OAuth): the consent step of Supabase's OAuth 2.1 server, for Claude's connector.
+// Here because it needs the signed-in person's cookie session. Supabase checks that the
+// authorization belongs to that session's user.
+
+/** What the consent page shows, or where to send the browser when consent was already given. */
+export type OAuthConsentDetails =
+  | {
+      kind: "ask";
+      authorizationId: string;
+      clientName: string;
+      clientUri: string;
+      redirectUri: string;
+      scopes: string[];
+      email: string;
+    }
+  | { kind: "redirect"; redirectUrl: string }
+  | { kind: "invalid" };
+
+export interface OAuthConsent {
+  details(authorizationId: string): Promise<OAuthConsentDetails>;
+  /** The URL to send the browser back to Claude with (code on approve, error on deny), or null. */
+  decide(authorizationId: string, approve: boolean): Promise<string | null>;
+}
+
+export async function oauthConsent(): Promise<OAuthConsent> {
+  const client = await cookieClient();
+  return {
+    async details(authorizationId) {
+      const { data, error } = await client.auth.oauth.getAuthorizationDetails(authorizationId);
+      if (error) {
+        if (isClientError(error)) return { kind: "invalid" };
+        throw unavailable(error);
+      }
+      if (!("authorization_id" in data)) return { kind: "redirect", redirectUrl: data.redirect_url };
+      return {
+        kind: "ask",
+        authorizationId: data.authorization_id,
+        clientName: data.client.name,
+        clientUri: data.client.uri,
+        redirectUri: data.redirect_uri,
+        scopes: data.scope.split(" ").filter(Boolean),
+        email: data.user.email,
+      };
+    },
+
+    async decide(authorizationId, approve) {
+      const options = { skipBrowserRedirect: true };
+      const { data, error } = approve
+        ? await client.auth.oauth.approveAuthorization(authorizationId, options)
+        : await client.auth.oauth.denyAuthorization(authorizationId, options);
+      if (error) {
+        if (isClientError(error)) return null;
+        throw unavailable(error);
+      }
+      return data.redirect_url;
     },
   };
 }

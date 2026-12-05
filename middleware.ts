@@ -35,5 +35,5 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Skip static files, images, the shop's public API and machine-to-machine routes that use
   // Bearer or agent secrets (they never rely on the cookie).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/shop|api/mcp|api/watcher|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/shop|api/mcp|api/watcher|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)"],
 };

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AuthAccount, UserDirectory } from "@/lib/auth/ports";
-import { looksLikeJwt, userIdFromOAuthToken } from "./oauth";
+import { looksLikeJwt, safeConsentReturn, userIdFromOAuthToken } from "./oauth";
 
 const jwt = "aaa.bbb.ccc";
 const directory: UserDirectory = {
@@ -32,4 +32,20 @@ test("never asks Supabase about a plain secret", async () => {
   assert.equal(await userIdFromOAuthToken("deadbeef", { provider, directory }), null);
   assert.equal(asked, false);
   assert.equal(looksLikeJwt("deadbeef"), false);
+});
+
+test("sign-in returns only to the consent page", () => {
+  const id = "3f1c2a7e-1b2c-4d5e-8f90-123456789abc";
+  assert.equal(safeConsentReturn(`/oauth/consent?authorization_id=${id}`), `/oauth/consent?authorization_id=${id}`);
+  for (const bad of [
+    "/",
+    "https://evil.example/oauth/consent?authorization_id=x",
+    "//evil.example/oauth/consent?authorization_id=x",
+    "/oauth/consent?authorization_id=",
+    "/oauth/consent?authorization_id=x&next=//evil",
+    "/oauth/consent?authorization_id=x/../../admin",
+    null,
+  ]) {
+    assert.equal(safeConsentReturn(bad), null, String(bad));
+  }
 });

@@ -71,12 +71,15 @@ export function AuthForm({
   fields,
   submitLabel,
   hideOnSuccess = false,
+  hidden,
 }: {
   action: AuthAction;
   fields: AuthField[];
   submitLabel: string;
   /** For "we sent you an email" forms: show only the message once it worked. */
   hideOnSuccess?: boolean;
+  /** Anano (MCP OAuth): extra hidden inputs, e.g. sign-in's `next` back to /oauth/consent. */
+  hidden?: Record<string, string>;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
 
@@ -93,6 +96,9 @@ export function AuthForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
+      {Object.entries(hidden ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {fields.map((field) => (
         <Field key={field.name} field={field} />
       ))}

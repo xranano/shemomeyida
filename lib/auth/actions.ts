@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { ApiError } from "@/lib/contracts";
+import { safeConsentReturn } from "@/lib/mcp/oauth";
 import { appBaseUrl } from "@/lib/shops/registry";
 import { dbUserDirectory } from "./directory";
 import { getSessionUser } from "./index";
@@ -60,7 +61,9 @@ export async function signInAction(_previous: AuthFormState, formData: FormData)
     return result.ok ? { ok: true, message_ka: "" } : failed(result.code);
   });
   // Outside the try: redirect() works by throwing, and must not be caught.
-  if (state?.ok) redirect("/");
+  // Anano (MCP OAuth): back to Claude's consent page when sign-in started there. Only that path
+  // is allowed (safeConsentReturn), so `next` cannot send anyone to another site.
+  if (state?.ok) redirect(safeConsentReturn(formData.get("next")) ?? "/");
   return state;
 }
 
