@@ -20,6 +20,21 @@ the shops over HTTP at `${APP_URL}/api/shop`, as it would a real shop.
 
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
+### Reset the demo between rehearsals
+
+```bash
+npm run reset            # dry run: shows what would be wiped, changes nothing
+npm run reset -- --yes   # stop `npm run watcher` first, and tell the team
+```
+
+It calls `reset_demo()` on the database in `.env` (needs `DEMO_USER_EMAIL`). It wipes purchases,
+standing orders, approvals, shop orders, audit rows and used email links **for every user**, copies
+`seed_products` back into `products`, and re-signs `mandate-demo` (1000.00 ₾ a month, `shop-a` and
+`shop-b`) on the demo user's active card. The demo user's MCP secret, sign-in link and saved card are
+kept. It prints a summary and exits with 1 if a check fails or the reset took more than 10 s. If
+`DEMO_USER_EMAIL` differs from the demo user's current email, `--yes` refuses; add `--new-email` only
+to change it on purpose.
+
 ## Connect the chat agent (MCP)
 
 The demo agent is **Claude Code**, connected to the wallet's MCP server at `/api/mcp`.
