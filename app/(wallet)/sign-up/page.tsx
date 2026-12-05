@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AuthCard, AuthForm } from "@/components/auth-form";
+import { AuthDivider, AuthForm, AuthShell } from "@/components/auth-form";
 import { getSessionUser } from "@/lib/auth";
 import { signUpAction } from "@/lib/auth/actions";
 
@@ -11,28 +11,30 @@ export default async function SignUpPage() {
   if (await getSessionUser().catch(() => null)) redirect("/");
 
   return (
-    <AuthCard title="რეგისტრაცია">
+    <AuthShell title="შექმენი ანგარიში" subtitle="ერთი წუთი: ელფოსტა, პაროლი და დადასტურების ბმული ფოსტაში.">
       <AuthForm
         action={signUpAction}
         submitLabel="ანგარიშის შექმნა"
         hideOnSuccess
         fields={[
-          { name: "email", label: "ელფოსტა", type: "email", autoComplete: "email" },
+          { name: "email", label: "ელფოსტა", type: "email", autoComplete: "email", placeholder: "name@example.com" },
           {
             name: "password",
             label: "პაროლი",
             type: "password",
             autoComplete: "new-password",
-            hint: "მინიმუმ 8 სიმბოლო.",
+            placeholder: "მინიმუმ 8 სიმბოლო",
+            hint: "გამოიყენე ისეთი პაროლი, რომელიც სხვაგან არ გაქვს.",
           },
         ]}
       />
-      <p className="m-0 text-sm text-muted">
+      <AuthDivider />
+      <p className="m-0 text-center text-[15px] text-muted">
         უკვე გაქვს ანგარიში?{" "}
-        <Link href="/sign-in" className="font-semibold text-violet-ink">
+        <Link href="/sign-in" className="font-semibold text-violet-ink no-underline hover:underline">
           შესვლა
         </Link>
       </p>
-    </AuthCard>
+    </AuthShell>
   );
 }
