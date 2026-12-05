@@ -5,6 +5,9 @@
 // reset_demo() wipes purchases, approvals, shop_orders, audit_log, used_action_links and standing_orders
 // for EVERY user, re-creates mandate-demo on the demo user's active card and copies seed_products into products.
 // It keeps the demo user's mcp_secret_hash, auth_user_id and saved card; this script checks that it did.
+// The demo account is user-demo, and DEMO_USER_EMAIL is the presenter's sign-in address. When the presenter
+// verifies that address, link_verified_auth_user() (migration 20261205000300) links their sign-in to user-demo.
+// That only works while user-demo has the address and no sign-in yet, so this script refuses to break either.
 // Logs ids and counts only: never the email, the project URL in a shared place, or a card token.
 
 import { z } from "zod";
@@ -65,10 +68,31 @@ async function readDemoUser(): Promise<DemoUser | null> {
   return data === null ? null : demoUserSchema.parse(data);
 }
 
+/**
+ * Whether another users row has this email, ignoring case as the link trigger does. A presenter who verifies
+ * before user-demo has the address gets a row of their own, and then reset_demo() fails on the unique email.
+ * Compared in memory, so no email goes into a query filter or a log.
+ */
 async function emailTakenByAnotherUser(email: string): Promise<boolean> {
-  const { data, error } = await db().from("users").select("id").eq("email", email).neq("id", DEMO_USER).limit(1);
+  const { data, error } = await db().from("users").select("id, email").neq("id", DEMO_USER);
   if (error) throw new Error(`checking the demo email failed (${error.code})`);
-  return z.array(z.object({ id: z.string() })).parse(data ?? []).length > 0;
+  const wanted = email.toLowerCase();
+  return z
+    .array(z.object({ id: z.string(), email: z.string() }))
+    .parse(data ?? [])
+    .some((u) => u.email.toLowerCase() === wanted);
+}
+
+function printDemoAccount(before: DemoUser | null): void {
+  if (before === null) {
+    console.log(`demo account: ${DEMO_USER} doesn't exist yet; the reset creates it with DEMO_USER_EMAIL`);
+    return;
+  }
+  const secret = before.mcp_secret_hash ? "set" : "not issued";
+  const link = before.auth_user_id
+    ? "linked"
+    : "not linked yet (the presenter signs up with DEMO_USER_EMAIL and confirms it)";
+  console.log(`demo account: ${DEMO_USER}, sign-in ${link}, MCP secret ${secret}`);
 }
 
 async function activeCardId(): Promise<string | null> {
@@ -192,15 +216,26 @@ async function main(): Promise<number> {
     emailTakenByAnotherUser(email),
   ]);
 
+  printDemoAccount(before);
   if (before !== null && before.email !== email) {
     console.log(`note: DEMO_USER_EMAIL differs from ${DEMO_USER}'s current email, so the reset would change it.`);
+    if (before.auth_user_id !== null) {
+      console.error(
+        `Refusing: ${DEMO_USER} is already linked to a sign-in, which a new email wouldn't move. ` +
+          "Check DEMO_USER_EMAIL in .env. Nothing was changed.",
+      );
+      return 1;
+    }
     if (yes && !newEmail) {
       console.error("Refusing: check DEMO_USER_EMAIL in .env, or add --new-email to change it. Nothing was changed.");
       return 1;
     }
   }
   if (emailTaken) {
-    console.error("DEMO_USER_EMAIL already belongs to another user, so reset_demo() would fail. Nothing was changed.");
+    console.error(
+      "DEMO_USER_EMAIL already belongs to another user (most likely the presenter verified it before " +
+        `${DEMO_USER} had it), so reset_demo() would fail. Ask Ujera. Nothing was changed.`,
+    );
     return 1;
   }
 

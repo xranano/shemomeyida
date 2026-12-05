@@ -35,6 +35,18 @@ kept. It prints every check, and exits with 1 if any fails or the whole run took
 `DEMO_USER_EMAIL` differs from the demo user's current email, `--yes` refuses; add `--new-email` only
 to change it on purpose.
 
+**The demo account is `user-demo`, and `DEMO_USER_EMAIL` is the presenter's sign-in address.** Order
+matters:
+1. Put the presenter's address in `DEMO_USER_EMAIL` and run `npm run reset -- --yes`, so `user-demo`
+   has that address.
+2. Only then does the presenter sign up with it and confirm the email. The link trigger
+   (`20261205000300_link_verified_auth_users.sql`) then links the sign-in to `user-demo`, which keeps
+   its MCP secret, card and mandate.
+
+If the presenter confirms first, they get a separate account with that address, and the reset refuses
+to run. The dry run shows whether `user-demo` is linked yet. Once it is linked, the reset refuses to
+change its email.
+
 ## Connect the chat agent (MCP)
 
 The demo agent is **Claude Code**, connected to the wallet's MCP server at `/api/mcp`.
