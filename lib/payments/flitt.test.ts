@@ -133,3 +133,66 @@ test("charge throws for a non-integer amount", async () => {
   const adapter = createFlittAdapter({ config, fetch: fakeFetch({}) });
   await assert.rejects(adapter.charge(TOKEN, 4.5, "p5"));
 });
+
+function routedFetch(responses: Record<string, Record<string, unknown>>, seen: [string, Record<string, unknown>][] = []): FlittDeps["fetch"] {
+  return async (url, init) => {
+    const path = String(url).replace("https://pay.flitt.com/api", "");
+    seen.push([path, JSON.parse(String(init?.body)).request]);
+    return new Response(JSON.stringify({ response: responses[path] ?? {} }), { status: 200 });
+  };
+}
+
+test("charge maps a declined order to card_declined", async () => {
+  const declined = signedPayload({ order_id: "p6", order_status: "declined", response_status: "success", response_description: "Declined by issuer" });
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch(declined) });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p6"), { ok: false, error: "card_declined" });
+});
+
+test("charge maps Flitt's token errors (1035, 1078, 1082) to card_token_invalid", async () => {
+  for (const code of [1035, 1078, 1082]) {
+    const adapter = createFlittAdapter({
+      config,
+      fetch: fakeFetch({ response_status: "failure", error_code: code, error_message: "Token not found" }),
+    });
+    assert.deepEqual(await adapter.charge(TOKEN, 100, "p7"), { ok: false, error: "card_token_invalid" }, String(code));
+  }
+});
+
+test("charge maps a network failure to provider_unreachable", async () => {
+  const offline: FlittDeps["fetch"] = async () => {
+    throw new TypeError("fetch failed");
+  };
+  const adapter = createFlittAdapter({ config, fetch: offline });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p8"), { ok: false, error: "provider_unreachable" });
+});
+
+test("a duplicate order_id (1013) asks /status/order_id and returns the first charge's result", async () => {
+  const seen: [string, Record<string, unknown>][] = [];
+  const adapter = createFlittAdapter({
+    config,
+    fetch: routedFetch(
+      {
+        "/recurring": { response_status: "failure", error_code: 1013, error_message: "Duplicate order p9 for merchant 1549901" },
+        "/status/order_id": signedPayload({ order_id: "p9", order_status: "approved", response_status: "success", payment_id: 806 }),
+      },
+      seen,
+    ),
+  });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p9"), { ok: true, providerPaymentId: "806" });
+  assert.deepEqual(seen.map(([path]) => path), ["/recurring", "/status/order_id"]);
+  const status = seen[1][1];
+  assert.deepEqual(Object.keys(status).sort(), ["merchant_id", "order_id", "signature"]);
+  assert.equal(status.order_id, "p9");
+  assert.equal(status.signature, sign(status, SECRET));
+});
+
+test("a duplicate order_id whose first try was declined stays declined", async () => {
+  const adapter = createFlittAdapter({
+    config,
+    fetch: routedFetch({
+      "/recurring": { response_status: "failure", error_code: 1013 },
+      "/status/order_id": signedPayload({ order_id: "p10", order_status: "declined", response_status: "success" }),
+    }),
+  });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p10"), { ok: false, error: "card_declined" });
+});
