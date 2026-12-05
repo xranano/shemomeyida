@@ -30,13 +30,14 @@ $$;
 -- Tables
 -- ---------------------------------------------------------------------------
 
+-- mcp_secret_hash: lowercase hex SHA-256 of the user's MCP secret. The secret itself is never stored:
+-- the app generates it, shows it once and keeps only the hash. Null means no secret has been issued yet.
 create table users (
-  id           text primary key default gen_random_uuid()::text,
-  auth_user_id uuid unique,
-  email        text unique not null,
-  mcp_secret   text unique not null
-               default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
-  created_at   timestamptz not null default now()
+  id              text primary key default gen_random_uuid()::text,
+  auth_user_id    uuid unique,
+  email           text unique not null,
+  mcp_secret_hash text unique check (mcp_secret_hash ~ '^[0-9a-f]{64}$'),
+  created_at      timestamptz not null default now()
 );
 
 -- card_token_enc holds the provider token encrypted by the app (AES-256-GCM).
@@ -260,7 +261,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- reset_demo(): one transaction back to a clean demo state.
--- Keeps the demo user's mcp_secret, auth_user_id and saved cards.
+-- Keeps the demo user's mcp_secret_hash, auth_user_id and saved cards.
 -- ---------------------------------------------------------------------------
 
 create or replace function reset_demo(p_demo_email text) returns void
