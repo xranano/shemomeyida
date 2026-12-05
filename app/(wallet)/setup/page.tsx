@@ -1,5 +1,6 @@
-import { SHOPS } from "@/lib/shop/shops";
-import { getActiveMandate } from "@/lib/wallet/mandates";
+import { formatGel } from "@/lib/money";
+import { SHOPS, shopName } from "@/lib/shop/shops";
+import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
 import { DEMO_USER_ID } from "../orders/data";
 import { signMandateAction, startCardSaveAction } from "./actions";
 import { getSavedCard } from "./data";
@@ -46,6 +47,43 @@ function lastFour(masked: string | null): string {
 function defaultExpiry(): string {
   const now = new Date();
   return dayKey.format(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 0)));
+}
+
+function dateDots(iso: string): string {
+  const [y, m, d] = dayKey.format(new Date(iso)).split("-");
+  return `${d}.${m}.${y}`;
+}
+
+function MandateSummary({
+  mandate,
+  budget,
+}: {
+  mandate: NonNullable<Awaited<ReturnType<typeof getActiveMandate>>>;
+  budget: Awaited<ReturnType<typeof getMandateBudget>>;
+}) {
+  const facts: [string, string][] = [
+    ["თვიური ლიმიტი", formatGel(mandate.monthly_limit)],
+    [
+      "დარჩენილი ამ თვეში",
+      budget ? `${formatGel(budget.remaining)} (დახარჯული ${formatGel(budget.spent_this_month)})` : "—",
+    ],
+    ["მაღაზიები", mandate.allowed_shops.map(shopName).join(", ")],
+    ["მოქმედებს", `${dateDots(mandate.expires_at)}-მდე`],
+  ];
+  return (
+    <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
+      <span className="text-[13px] font-semibold text-sky-ink">მოქმედი მანდატი</span>
+      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-1">
+            <dt className="text-[13px] text-muted">{label}</dt>
+            <dd className="m-0 font-semibold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 text-sm text-body">ახალი მანდატის ხელმოწერა ამას გააუქმებს, ხოლო მის აქტიურ ბრძანებებს პაუზაზე დააყენებს.</p>
+    </div>
+  );
 }
 
 function Notice({ notice }: { notice: { text: string; ok: boolean } }) {
@@ -102,9 +140,10 @@ export default async function SetupPage({
   const cardNotice = cardParam ? CARD_NOTICES[cardParam] : undefined;
   const mandateNotice = mandateParam ? MANDATE_NOTICES[mandateParam] : undefined;
   // TODO(U3): use the signed-in user instead of the demo user.
-  const [card, mandate] = await Promise.all([
+  const [card, mandate, budget] = await Promise.all([
     getSavedCard(DEMO_USER_ID),
     getActiveMandate(DEMO_USER_ID).catch(() => null),
+    getMandateBudget(DEMO_USER_ID).catch(() => null),
   ]);
 
   const limitValue = mandate ? String(mandate.monthly_limit / 100) : "1000";
@@ -192,6 +231,8 @@ export default async function SetupPage({
           <h2 id="mandate-h" className="m-0 text-xl font-bold">
             2 · მანდატი
           </h2>
+
+          {mandate && <MandateSummary mandate={mandate} budget={budget} />}
 
           <form action={signMandateAction} className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

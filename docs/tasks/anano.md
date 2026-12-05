@@ -43,14 +43,14 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Stub until then: mock adapter that marks a fake card as saved.
   - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
   - [ ] Sign-in (Ilo).
-  - [ ] Mandate form: waits for U3.
+  - [x] Mandate form: monthly limit (GEL → tetri), allowed shops, expiry and a sign button, saved with U3's `createMandate`. The active mandate shows its limit, what's left this month, shops and expiry. Georgian errors for no card, bad limit, no shops and past expiry. User is still `user-demo`.
   - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` and a public `APP_URL` (Vercel or a tunnel) so the callback arrives. Only the mock path is tested.
   **Done when:** a new user can save a card and sign a mandate.
 
 - [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
   Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
-  ⏳ Follow-up after U3 #13: switch the actions to U3's `transitionOrder`, add cancel for pending orders, use `Object.hasOwn` instead of `in`.
+  ✅ Follow-up after U3: the actions now use `transitionOrder(userId, id, action, "human")`. The action name is checked with U3's `transitionInput` zod enum. Pending orders get a cancel button ("უარყოფა"). `bad_transition`/`not_found` → `?error=stale`, anything else → `?error=db`.
   **Done when:** cancelling an order in the browser changes its status in the database.
 
 - [x] **A7 · Wallet: live activity feed** · Needs: U4

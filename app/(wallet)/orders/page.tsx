@@ -117,7 +117,7 @@ function PendingOrder({ order }: { order: OrderRow }) {
             </MoveButton>
             <MoveButton
               id={order.id}
-              move="reject"
+              move="cancel"
               className="min-h-12 rounded-xl border-[1.5px] border-night-line bg-transparent px-6 text-base text-white hover:bg-night-2"
             >
               უარყოფა
@@ -132,10 +132,10 @@ function PendingOrder({ order }: { order: OrderRow }) {
 const CELL = "border-b border-line-soft px-4 py-[18px]";
 
 function OrderActions({ order }: { order: OrderRow }) {
-  const cancel = (move: Move) => (
+  const cancel = (
     <MoveButton
       id={order.id}
-      move={move}
+      move="cancel"
       className="min-h-11 border-0 bg-transparent px-3 text-sm text-orange-ink hover:underline"
     >
       გაუქმება
@@ -151,7 +151,7 @@ function OrderActions({ order }: { order: OrderRow }) {
         >
           პაუზა
         </MoveButton>{" "}
-        {cancel("cancelActive")}
+        {cancel}
       </>
     );
   }
@@ -165,7 +165,7 @@ function OrderActions({ order }: { order: OrderRow }) {
         >
           განახლება
         </MoveButton>{" "}
-        {cancel("cancelPaused")}
+        {cancel}
       </>
     );
   }
