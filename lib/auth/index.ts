@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
+import type { MeResponse } from "@/lib/contracts";
 import { authenticate, type AuthenticateResult } from "./authenticate";
 import { resolveCaller, type Caller, type CallerDeps } from "./caller";
 import { getSessionUser as sessionUserFrom, type Principal } from "./currentUser";
 import { dbUserDirectory } from "./directory";
+import { buildMe } from "./me";
 import type { SessionReader } from "./ports";
 import { cookieSession } from "./session";
 import { supabaseAuthProvider } from "./supabase";
@@ -49,4 +52,19 @@ export function requireUser(request: Request): Promise<AuthenticateResult> {
  */
 export function getSessionUser(): Promise<Principal | null> {
   return sessionUserFrom({ session: sessionCookie, directory: dbUserDirectory() });
+}
+
+/**
+ * For wallet pages and their server actions: the signed-in user, or a redirect to /sign-in.
+ * An action is a public POST endpoint, so call this in every action too, not only in the page.
+ */
+export async function requirePageUser(): Promise<Principal> {
+  const user = await getSessionUser();
+  if (!user) redirect("/sign-in");
+  return user;
+}
+
+/** What the profile page shows: email, and whether a card, mandate and agent secret exist. */
+export function getAccountSummary(user: Principal): Promise<MeResponse> {
+  return buildMe(user, dbUserDirectory());
 }
