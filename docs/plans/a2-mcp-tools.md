@@ -35,7 +35,7 @@ Chat: "ვიყიდე AirPods 4, 484.00 ₾"  /  or explains the denial
 | File | Change |
 | --- | --- |
 | `lib/shops/registry.ts` | **New.** Known shops: `{ id, name, baseUrl }`. Today `shop-a` and `shop-b`, both at `${base}/api/shop`. `base` = `APP_URL`, else `https://${VERCEL_URL}`, else `http://localhost:3000` |
-| `lib/shops/client.ts` | **New.** `searchProducts(query, shopId?)` and `getProduct(shopId, productId)` over HTTP. Validates each product against a zod schema of `Product`; drops invalid rows; 5 s timeout |
+| `lib/shops/client.ts` | **New.** `searchProducts(query, shopId?)` → `GET {shop}/products?query=…&shop_id=…`, and `getProduct(shopId, productId)` → `GET {shop}/products?id=…` (404 = not found). Both params come from Nino's N1 branch. Validates each product against a zod schema of `Product`; drops invalid rows; 5 s timeout |
 | `lib/mcp/tools.ts` | Register `search_products` and `buy_now`. Keep `whoami` as a health check |
 | `lib/mcp/server.ts` | Short line in the instructions about the two tools (full rules are A4) |
 
@@ -85,6 +85,11 @@ No change to Nino's or Ilo's files.
    crosses the same boundary.
 3. **Double buys on retry.** If the chat retries `buy_now`, it creates a second purchase. Option
    for I2: reject a second identical request from the same user within ~60 s.
+
+4. **Shared state on Vercel (also for Nino and Ujera).** Nino's N1 catalog keeps prices in
+   server memory until the database lands (U1). On Vercel, the price editor and the MCP tool can
+   run on different instances and see different prices. Fine locally; on Vercel the catalog must
+   be in Supabase before the X1 run-through.
 
 ## Testing
 
