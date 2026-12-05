@@ -33,13 +33,13 @@ export default async function SignInPage({
           { name: "password", label: "პაროლი", type: "password", autoComplete: "current-password", placeholder: "••••••••" },
         ]}
       />
-      <Link href="/forgot-password" className="-mt-2 self-end text-sm text-violet-ink no-underline hover:underline">
+      <Link href="/forgot-password" className="-my-3 self-end py-3 text-sm text-violet-ink no-underline hover:underline">
         დაგავიწყდა პაროლი?
       </Link>
       <AuthDivider />
       <p className="m-0 text-center text-[15px] text-muted">
         ანგარიში არ გაქვს?{" "}
-        <Link href="/sign-up" className="font-semibold text-violet-ink no-underline hover:underline">
+        <Link href="/sign-up" className="inline-block py-3 font-semibold text-violet-ink no-underline hover:underline">
           შექმენი ახლა
         </Link>
       </p>

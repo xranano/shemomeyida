@@ -129,7 +129,7 @@ function Step({ n, done, current, children }: { n: number; done: boolean; curren
 }
 
 const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 transition-colors duration-150 focus-within:border-violet";
-const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-lg font-semibold text-ink outline-none";
+const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-lg font-semibold text-ink outline-none";
 
 export default async function SetupPage({
   searchParams,
@@ -151,20 +151,20 @@ export default async function SetupPage({
   const allowed = new Set(mandate?.allowed_shops ?? SHOPS.map((s) => s.id));
 
   return (
-    <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-8 pb-[72px] pt-12">
+    <main className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 pb-14 pt-7 sm:px-5 md:gap-8 md:px-8 md:pb-[72px] md:pt-12">
       <div className="flex max-w-[700px] flex-col gap-2.5">
         <p className="m-0 text-sm font-semibold text-violet">ორი მარტივი ნაბიჯი</p>
-        <h1 className="m-0 text-[32px] font-bold leading-[1.2]">ბარათი და შესყიდვების წესები</h1>
+        <h1 className="m-0 text-[26px] font-bold sm:text-[32px] leading-[1.2]">ბარათი და შესყიდვების წესები</h1>
         <p className="m-0 text-base leading-[1.6] text-body">
           დაამატე საბანკო ბარათი და განსაზღვრე შესყიდვების წესები. ამის შემდეგ აგენტი შენ ნაცვლად შეძლებს შესყიდვის დავალებების შესრულებას მხოლოდ შენ მიერ დადგენილი პირობების ფარგლებში.
         </p>
       </div>
 
-      <ol aria-label="ნაბიჯები" className="m-0 flex list-none flex-wrap items-center gap-3 p-0">
+      <ol aria-label="ნაბიჯები" className="m-0 flex list-none flex-col items-start gap-2.5 p-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         <Step n={1} done={!!card} current={!card}>
           {card ? "ბარათი შენახულია" : "ბარათის დამატება"}
         </Step>
-        <li aria-hidden className="h-0.5 w-12 bg-field" />
+        <li aria-hidden className="hidden h-0.5 w-12 bg-field sm:block" />
         <Step n={2} done={!!mandate} current={!!card && !mandate}>
           {mandate ? "შესყიდვების წესები დადასტურებულია" : "შესყიდვების წესების დადასტურება"}
         </Step>
@@ -173,17 +173,17 @@ export default async function SetupPage({
       {cardNotice && <Notice notice={cardNotice} />}
       {mandateNotice && <Notice notice={mandateNotice} />}
 
-      <div className="flex flex-wrap items-start gap-7">
-        <section aria-labelledby="card-h" className="flex flex-[1_1_340px] flex-col gap-5 rounded-[20px] border border-line bg-white p-7">
+      <div className="flex flex-wrap items-start gap-5 md:gap-7">
+        <section aria-labelledby="card-h" className="flex flex-[1_1_340px] flex-col gap-5 rounded-[20px] border border-line bg-white p-5 sm:p-7">
           <h2 id="card-h" className="m-0 text-xl font-bold">
             1 · საბანკო ბარათი
           </h2>
           {card ? (
             <>
-              <div className="relative box-border flex aspect-[1.6] flex-col justify-between overflow-hidden rounded-[18px] bg-sky p-6 text-night">
-                <div className="flex items-center justify-between">
+              <div className="relative box-border flex aspect-[1.6] flex-col justify-between overflow-hidden rounded-[18px] bg-sky p-5 text-night sm:p-6">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-[15px] font-bold">{brand(card.maskedCard)}</span>
-                  <span className="rounded-full bg-night px-2.5 py-1 text-xs font-semibold text-sky-soft">უსაფრთხოდ შენახულია</span>
+                  <span className="rounded-full bg-night px-2.5 py-1 text-right text-xs font-semibold text-sky-soft">უსაფრთხოდ შენახულია</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-[26px] font-bold tracking-[0.06em]">{lastFour(card.maskedCard)}</span>
@@ -226,7 +226,7 @@ export default async function SetupPage({
 
         <section
           aria-labelledby="mandate-h"
-          className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 rounded-[20px] border border-line bg-white p-7"
+          className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 rounded-[20px] border border-line bg-white p-5 sm:p-7"
         >
           <h2 id="mandate-h" className="m-0 text-xl font-bold">
             2 · შესყიდვების წესები
@@ -295,7 +295,7 @@ export default async function SetupPage({
               <button
                 type="submit"
                 disabled={!card}
-                className="press min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-[52px] w-full cursor-pointer rounded-xl border-0 bg-violet px-7 py-3 sm:w-auto text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {mandate ? "შესყიდვების წესების გააქტიურება" : "შესყიდვების წესების გააქტიურება"}
               </button>
