@@ -258,10 +258,10 @@ test("the 6th purchase request from one user inside a minute is refused, not ass
   const sixth = await processPurchase(chatRequest(), deps);
 
   assert.equal(sixth.decision, "denied");
+  assert.equal(sixth.purchase_id, null, "no purchase exists, so no id is handed out");
   assert.equal(sixth.reason, "rate_limited");
   assert.equal(sixth.charged_total, null);
   assert.ok(sixth.message_ka && sixth.message_en);
-  assert.ok(sixth.purchase_id);
   assert.equal(assessCalls(), assessedBefore, "a refused request never reaches the gateway checks");
   assert.equal(purchases.size, rowsBefore, "a refused request is not recorded in purchases");
   assert.equal(charges.length, 0);

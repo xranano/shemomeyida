@@ -72,7 +72,7 @@ export async function processPurchase(
   const purchaseId = purchaseIdFor(request);
   const earlier = await deps.purchases.find(purchaseId, request.user_id);
   if (earlier) return finishApproved(earlier, deps);
-  if (!deps.rateLimiter.allow(request.user_id)) return rateLimited(purchaseId, request, deps);
+  if (!deps.rateLimiter.allow(request.user_id)) return rateLimited(request, deps);
 
   const assessment = await deps.assess(request);
   const result = await takeOrderSlot(request, assessment.result, deps);
@@ -91,10 +91,10 @@ export async function processPurchase(
  * Too many requests from this user (I8). Nothing is assessed, charged or recorded in purchases
  * (a flood shouldn't fill the table); only the audit chain notes it, with the user id alone.
  */
-async function rateLimited(purchaseId: string, request: PurchaseRequest, deps: PurchaseDeps): Promise<PurchaseResult> {
+async function rateLimited(request: PurchaseRequest, deps: PurchaseDeps): Promise<PurchaseResult> {
   await deps.audit("rate_limited", { user_id: request.user_id });
   const message = REASON_MESSAGES.rate_limited;
-  return { decision: "denied", reason: "rate_limited", message_ka: message.ka, message_en: message.en, purchase_id: purchaseId, charged_total: null };
+  return { decision: "denied", reason: "rate_limited", message_ka: message.ka, message_en: message.en, purchase_id: null, charged_total: null };
 }
 
 /**
