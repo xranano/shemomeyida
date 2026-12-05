@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { hashSecret } from "@/lib/mcp/auth";
+import { MESSAGES_KA } from "@/lib/wallet/errors";
 
 // Works out which user a wallet request is for, and through what.
 // session: a signed-in human (Supabase access token in `Authorization: Bearer`).
@@ -45,7 +46,7 @@ export async function getCaller(
 /** 403 for the agent on a human-only action; null when the caller may go on. */
 export function requireHuman(caller: Caller): NextResponse | null {
   if (caller.via !== "mcp") return null;
-  return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  return NextResponse.json({ error: "forbidden", message_ka: MESSAGES_KA.forbidden }, { status: 403 });
 }
 
 /** The user whose users.mcp_secret_hash matches this secret, or null. Never logs the secret. */
