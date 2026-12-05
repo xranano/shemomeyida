@@ -9,6 +9,8 @@ MCP server, agent, wallet site, design. Tick a box when its "done when" check pa
 **Order:** A1 → A2 → A4 first (they need only the stubs already on `main`). Build A5–A7
 against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
+**Status (Sat 5 Dec, main `7b42f80`):** done A2, A4, A6, A7 · partly A1, A5, A8 · PR ready A3 (#16, waits for U3 #13) · not started A9.
+
 ---
 
 ## P0: the demo fails without these
@@ -17,6 +19,7 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the `Authorization: Bearer` header (never in the URL, issue #9).
   Demo agent: **Claude Code**. ✅ Works locally (`whoami` → `user-demo`).
   **Done when:** Claude Code connects to the deployed (Vercel) URL and lists the tool.
+  ⏳ Waiting for: the Vercel deploy with env vars set.
 
 - [x] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
   `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
@@ -28,6 +31,7 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   `create_standing_order` saves the order as `pending_confirmation` and triggers the confirmation email (N5).
   Stub until then: write straight to the table, or to an in-memory list if U3 isn't ready.
   **Done when:** an order created in chat appears in the database as pending.
+  ⏳ Built in PR #16 (create, list, cancel incl. pending orders). Waiting for: Ujera's U3 PR #13, then merge #16. The confirmation email is a `TODO(N5)`.
 
 - [x] **A4 · Agent instructions** · Needs: A2
   Tool descriptions and server instructions in Georgian and English: always search before buying, never invent prices, explain denials to the user.
@@ -40,11 +44,13 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
   - [ ] Sign-in (Ilo).
   - [ ] Mandate form: waits for U3.
+  - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` and a public `APP_URL` (Vercel or a tunnel) so the callback arrives. Only the mock path is tested.
   **Done when:** a new user can save a card and sign a mandate.
 
 - [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
   Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
+  ⏳ Follow-up after U3 #13: switch the actions to U3's `transitionOrder`, add cancel for pending orders, use `Object.hasOwn` instead of `in`.
   **Done when:** cancelling an order in the browser changes its status in the database.
 
 - [x] **A7 · Wallet: live activity feed** · Needs: U4
@@ -57,6 +63,7 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 - [ ] **A8 · Visual polish and Georgian copy** · Needs: A5–A7
   Consistent layout, clear empty and error states, a "simulated shop" label on the shop pages.
   **Done when:** no raw error or English placeholder shows in the demo path.
+  Partly done (PR #18): shared wallet header, Georgian error and not-found pages, notice banner, "simulated shop" label. Left: a final pass over the whole demo path once A5 is complete.
 
 - [ ] **A9 · Slide design pass** · Needs: E4
   **Done when:** the deck uses one template and includes the two architecture diagrams.
