@@ -44,9 +44,10 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
   **Done when:** cancelling an order in the browser changes its status in the database.
 
-- [ ] **A7 · Wallet: live activity feed** · Needs: U4
+- [x] **A7 · Wallet: live activity feed** · Needs: U4
   Home screen listing purchases, denials and approvals, newest first, updating without a refresh (poll every two seconds).
   **Done when:** a purchase appears within two seconds of happening.
+  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`, polls every 1.5 s (a refresh takes ~200 ms, so 2 s polling could miss the target); a test insert showed up in 0.9 s. Still reads `purchases` directly in `app/(wallet)/activity-data.ts`: switch to U4's activity function when it lands._
 
 ## P1: these raise the score
 
