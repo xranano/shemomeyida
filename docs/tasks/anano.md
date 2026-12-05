@@ -1,0 +1,62 @@
+# Anano: tasks
+
+MCP server, agent, wallet site, design. Tick a box when its "done when" check passes.
+
+**My files:** `app/(wallet)/*`, `app/api/mcp/route.ts`, `lib/mcp/tools.ts`, `components/`
+
+**Deadline:** A1–A7 must work for the X1 run-through, Saturday 18:30.
+
+**Order:** A1 → A2 → A4 first (they need only the stubs already on `main`). Build A5–A7
+against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
+
+---
+
+## P0: the demo fails without these
+
+- [ ] **A1 · MCP server skeleton** · Needs: S1 ✅
+  `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the request.
+  **Done when:** the chat client connects to the deployed URL and lists the tool.
+
+- [ ] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
+  `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
+  Stub until then: the stub gateway and the three fixture products.
+  **Done when:** from chat, "find AirPods and buy them" returns a decision.
+
+- [ ] **A3 · Tools: `create_standing_order`, `list_standing_orders`, `cancel_standing_order`** · Needs: A1, U3
+  `create_standing_order` saves the order as `pending_confirmation` and triggers the confirmation email (N5).
+  Stub until then: write straight to the table, or to an in-memory list if U3 isn't ready.
+  **Done when:** an order created in chat appears in the database as pending.
+
+- [ ] **A4 · Agent instructions** · Needs: A2
+  Tool descriptions and server instructions in Georgian and English: always search before buying, never invent prices, explain denials to the user.
+  **Done when:** three test conversations in Georgian behave correctly.
+
+- [ ] **A5 · Wallet: sign-in and setup screen** · Needs: S1 ✅, U3
+  Sign-in; "save card" button that starts the provider flow (U2); mandate form (monthly limit, allowed shops, expiry) with a sign button.
+  Stub until then: mock adapter that marks a fake card as saved.
+  **Done when:** a new user can save a card and sign a mandate.
+
+- [ ] **A6 · Wallet: standing orders screen** · Needs: U3
+  List with status; pause, resume and cancel buttons; confirm button for pending orders.
+  **Done when:** cancelling an order in the browser changes its status in the database.
+
+- [ ] **A7 · Wallet: live activity feed** · Needs: U4
+  Home screen listing purchases, denials and approvals, newest first, updating without a refresh (poll every two seconds).
+  **Done when:** a purchase appears within two seconds of happening.
+
+## P1: these raise the score
+
+- [ ] **A8 · Visual polish and Georgian copy** · Needs: A5–A7
+  Consistent layout, clear empty and error states, a "simulated shop" label on the shop pages.
+  **Done when:** no raw error or English placeholder shows in the demo path.
+
+- [ ] **A9 · Slide design pass** · Needs: E4
+  **Done when:** the deck uses one template and includes the two architecture diagrams.
+
+---
+
+## Checkpoints
+
+- [ ] **X1 · Saturday 18:30** · Chat creates an order → user confirms → price drops → watcher fires → gateway charges → email arrives and feed updates.
+- [ ] **X2 · Sunday 12:30** · A trap is denied with the right reason; an over-limit purchase asks for approval; a cancelled order does not fire.
+- [ ] **X3 · Sunday 15:00** · Feature freeze. Only bug fixes after this.
