@@ -18,6 +18,25 @@ export interface AuthProvider {
   verifyAccessToken(accessToken: string): Promise<AuthAccount | null>;
 }
 
+export type PasswordSignInResult =
+  | { ok: true; account: AuthAccount }
+  | { ok: false; reason: "invalid_credentials" | "email_not_confirmed" };
+
+export type SignUpResult = { ok: true } | { ok: false; reason: "weak_password" | "rate_limited" };
+
+/** Email + password sign-in that keeps the session in a cookie. Supabase hashes the password. */
+export interface PasswordAuth {
+  signInWithPassword(email: string, password: string): Promise<PasswordSignInResult>;
+  /** confirmUrl: where the verification email's link sends the user back to. */
+  signUp(email: string, password: string, confirmUrl: string): Promise<SignUpResult>;
+  signOut(): Promise<void>;
+}
+
+/** The account signed in through the session cookie, checked with the provider. Null when none. */
+export interface SessionReader {
+  getSessionAccount(): Promise<AuthAccount | null>;
+}
+
 /** A row in our own `users` table. */
 export interface AppUser {
   userId: string;
@@ -42,3 +61,11 @@ export interface McpSecretLookup {
 
 /** Thrown when the provider or the database cannot be asked. Routes answer 503, never 200. */
 export class AuthUnavailableError extends Error {}
+
+/** What the confirmation email link carried: a PKCE code, or a token hash from a custom email template. */
+export type ConfirmationLink = { kind: "code"; code: string } | { kind: "token_hash"; tokenHash: string };
+
+/** Turns a confirmation link into a verified email (and a session cookie). False when the link is bad or used. */
+export interface EmailConfirmer {
+  confirm(link: ConfirmationLink): Promise<boolean>;
+}

@@ -7,6 +7,7 @@ import { decide } from "@/lib/gateway";
 import { formatGel } from "@/lib/money";
 import { searchProducts, ShopUnavailableError } from "@/lib/shops/client";
 import { SHOP_IDS } from "@/lib/shops/registry";
+import { registerOrderTools } from "./order-tools";
 
 // Anano (A2, A3): the five MCP tools the chat agent calls.
 // The agent never holds card data and cannot activate an order or create a mandate.
@@ -161,4 +162,6 @@ export function registerTools(server: McpServer): void {
       }
     },
   );
+
+  registerOrderTools(server);
 }
