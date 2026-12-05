@@ -44,7 +44,7 @@ export function WalletHeader({ maskedCard }: { maskedCard: string | null }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-[10px] px-3.5 py-3 no-underline ${
+                className={`press rounded-[10px] px-3.5 py-3 no-underline ${
                   active ? "bg-violet-soft font-semibold text-violet-ink" : "text-body hover:bg-surface"
                 }`}
               >
@@ -69,7 +69,7 @@ export function WalletHeader({ maskedCard }: { maskedCard: string | null }) {
           <button
             type="button"
             aria-label="პროფილი: ანანო"
-            className="h-11 w-11 cursor-pointer rounded-full border-0 bg-night text-[15px] font-bold text-lilac"
+            className="press h-11 w-11 cursor-pointer rounded-full border-0 bg-night text-[15px] font-bold text-lilac"
           >
             ან
           </button>

@@ -76,7 +76,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
     return (
       <article
         id={`activity-${item.id}`}
-        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-6 py-[22px] transition-colors duration-700"
+        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-6 py-[22px] feed-enter"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -99,7 +99,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
   return (
     <article
       id={`activity-${item.id}`}
-      className="flex items-start gap-[18px] border-b border-line-soft px-1 py-5 transition-colors duration-700"
+      className="flex items-start gap-[18px] border-b border-line-soft px-1 py-5 feed-enter"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -229,7 +229,7 @@ export default async function ActivityPage() {
               <p className="m-0 text-lg leading-[1.5]">ხელი მოაწერე მანდატს, რომ აგენტმა შენ მიერ დაშვებულ ფარგლებში იყიდოს.</p>
               <Link
                 href="/setup"
-                className="inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
+                className="press inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
               >
                 მანდატის ხელმოწერა
               </Link>
@@ -269,7 +269,7 @@ export default async function ActivityPage() {
               <h2 id="ord-h" className="m-0 text-lg font-bold">
                 მუდმივი ბრძანებები
               </h2>
-              <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline hover:text-violet-hover">
+              <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
                 ყველა →
               </Link>
             </div>
