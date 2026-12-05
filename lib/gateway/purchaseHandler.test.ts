@@ -7,6 +7,7 @@ const approved: PurchaseResult = {
   decision: "approved",
   reason: null,
   message_ka: null,
+  message_en: null,
   purchase_id: "p-1",
   charged_total: null,
 };

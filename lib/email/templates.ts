@@ -28,6 +28,7 @@ export const REASON_KA: Record<ReasonCode, string> = {
   order_expired: "შესყიდვის დავალების ვადა ამოიწურა.",
   out_of_stock: "პროდუქტი აღარ არის მარაგში.",
   payment_failed: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
+  mandate_inactive: "აქტიური მანდატი არ გაქვს, ან მისი ვადა ამოიწურა.", // added by Ilo (I1)
 };
 
 /** A short label for the status line. */
@@ -40,6 +41,7 @@ export const REASON_SHORT_KA: Record<ReasonCode, string> = {
   order_expired: "ვადაგასული ბრძანება",
   out_of_stock: "მარაგში არ არის",
   payment_failed: "გადახდა ვერ მოხერხდა",
+  mandate_inactive: "მანდატი არ არის აქტიური", // added by Ilo (I1)
 };
 
 // ------------------------------------------------------------------ helpers
