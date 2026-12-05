@@ -20,6 +20,7 @@ const REASON_LABEL: Record<ReasonCode, string> = {
   order_expired: "დავალების ვადა ამოიწურა",
   out_of_stock: "მარაგში არ არის",
   payment_failed: "გადახდა ვერ მოხერხდა",
+  mandate_inactive: "მანდატი არ არის აქტიური", // added by Ilo (I1)
 };
 
 const APPROVAL_LABEL: Record<NonNullable<ActivityItem["approvalStatus"]>, string> = {
