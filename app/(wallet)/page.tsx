@@ -59,6 +59,7 @@ function gelPlain(tetri: number): string {
 
 function status(item: ActivityItem): { tone: Tone; label: string } {
   if (item.decision === "approved") return { tone: "sky", label: "შეძენილია" };
+  if (item.kind === "payment_failed") return { tone: "orange", label: "გადახდა ვერ მოხერხდა" };
   if (item.decision === "denied") {
     return { tone: "orange", label: item.reason ? `უარყოფილია · ${REASON_LABEL[item.reason]}` : "უარყოფილია" };
   }
@@ -86,7 +87,9 @@ function FeedItem({ item }: { item: ActivityItem }) {
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="m-0 text-lg font-semibold">{title}</h3>
-            <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
+            {item.amount !== null && (
+              <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
+            )}
           </div>
           {item.messageKa && <p className="m-0 text-[15px] leading-[1.55] text-body">{item.messageKa}</p>}
           <p className="m-0 pt-1 text-sm font-semibold text-violet-ink">
@@ -111,7 +114,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="m-0 text-lg font-semibold">{title}</h3>
-          {item.decision === "approved" && (
+          {item.decision === "approved" && item.amount !== null && (
             <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
           )}
         </div>
@@ -143,16 +146,14 @@ function Check({ tone = "sky" }: { tone?: "sky" | "violet" }) {
 
 export default async function ActivityPage() {
   const { userId } = await requirePageUser();
-  let items: ActivityItem[] = [];
   let failed = false;
-  try {
-    items = await listActivity(userId);
-  } catch (e) {
-    console.error(e);
-    failed = true;
-  }
-
-  const [mandate, budget, orders, auditCount] = await Promise.all([
+  // All in parallel: the feed refreshes every second and must show a purchase within 2 s.
+  const [items, mandate, budget, orders, auditCount] = await Promise.all([
+    listActivity(userId).catch((e): ActivityItem[] => {
+      console.error(e);
+      failed = true;
+      return [];
+    }),
     getActiveMandate(userId).catch(() => null),
     getMandateBudget(userId).catch(() => null),
     listOrders(userId).catch(() => [] as OrderRow[]),
@@ -171,8 +172,8 @@ export default async function ActivityPage() {
 
   return (
     <>
-      {/* 1.5 s, not 2 s: a refresh takes ~200 ms, so this keeps the worst case under the 2 s target. */}
-      <ActivityRefresh intervalMs={1500} />
+      {/* 1 s, not 2 s: a render takes up to ~0.6 s (U4 feed + budget + orders), so this keeps the worst case under the 2 s target. */}
+      <ActivityRefresh intervalMs={1000} />
       <NewRowHighlight ids={items.map((i) => i.id)} />
 
       <section className="relative overflow-hidden border-b border-line-soft bg-white text-ink">
@@ -247,7 +248,7 @@ export default async function ActivityPage() {
             </h2>
             <span className="inline-flex items-center gap-2 text-sm text-muted">
               <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-sky" />
-              ცოცხლად · ახლდება ყოველ 2 წამში
+              ცოცხლად · ახლდება ყოველ წამში
             </span>
           </div>
 
