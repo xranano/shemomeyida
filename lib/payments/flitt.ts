@@ -7,8 +7,10 @@ import { sign, verify } from "./flitt-signature";
 // what Flitt expects (minor units), so no conversion happens here.
 // Card save: hosted checkout with required_rectoken=Y and verification=Y.
 // Charge: host-to-host POST /api/recurring with the saved rectoken. The purchaseId is the order_id;
-// if Flitt answers that it is a duplicate (1013), POST /api/status/order_id says how the first try ended.
-// Every request times out after 10 s, and a timeout is a failed charge, never a retry with a new id.
+// When the answer is unclear (a duplicate order_id 1013, a timeout, a network error, an unreadable or
+// unverifiable answer), one POST /api/status/order_id says how the order ended. If that doesn't settle it
+// either, the result is provider_outcome_unknown: the card may have been charged. Never retried with a new id.
+// Every request times out after 10 s.
 
 const API_BASE = "https://pay.flitt.com/api";
 const TIMEOUT_MS = 10_000;
@@ -71,9 +73,17 @@ type ChargeResponse = Awaited<ReturnType<PaymentAdapter["charge"]>>;
 // Response codes from https://docs.flitt.com/api/response-codes/
 /** "Duplicate order {order_id} for merchant {merchant_id}": this order_id was already sent. */
 const ERROR_DUPLICATE_ORDER = "1013";
+/** "Application error": a fault on Flitt's side, so the order may or may not have gone through. */
+const ERROR_APPLICATION = "1002";
+/** order_status values that are not final (docs.flitt.com/api/order-parameters/). */
+const NOT_FINAL = new Set(["created", "processing"]);
 /** Token not found (1035), deactivated by the bank (1078), expired (1082): the card must be saved again. */
 const TOKEN_ERRORS = new Set(["1035", "1078", "1082"]);
-const DUPLICATE_ORDER = Symbol("duplicate_order");
+/** The charge answer is not final: ask /status/order_id. */
+const ASK_STATUS = Symbol("ask_status");
+/** The request failed or its answer could not be read. */
+const UNKNOWN = Symbol("unknown");
+const OUTCOME_UNKNOWN: ChargeErrorCode = "provider_outcome_unknown";
 
 const callbackSchema = z.object({
   order_id: z.string().min(1),
@@ -189,43 +199,42 @@ export function createFlittAdapter(deps: FlittDeps = defaultDeps): PaymentAdapte
         },
         config.secretKey,
       );
-      const result = await call(deps, "/recurring", request, purchaseId, cardToken);
-      if (result !== DUPLICATE_ORDER) return result;
-
-      // This order_id reached Flitt before (a retry). Flitt won't charge it again, so ask what became of it.
-      logFlitt("charge_duplicate", { order_id: purchaseId });
+      const sent = await send(deps, "/recurring", request, purchaseId);
+      if (sent !== UNKNOWN) {
+        const result = chargeResult(sent, config.secretKey, purchaseId, cardToken);
+        if (result !== ASK_STATUS) return result;
+      }
+      // The charge may have happened without a clear answer: a duplicate order_id (a retry), a timeout, a
+      // network error, an unreadable answer, or an approval we cannot verify. Ask once before giving up.
+      logFlitt("charge_status_lookup", { order_id: purchaseId });
       const status = signed({ merchant_id: Number(config.merchantId), order_id: purchaseId }, config.secretKey);
-      const known = await call(deps, "/status/order_id", status, purchaseId, cardToken);
-      return known === DUPLICATE_ORDER ? { ok: false, error: "bad_provider_response" } : known;
+      const known = await send(deps, "/status/order_id", status, purchaseId);
+      return known === UNKNOWN ? { ok: false, error: OUTCOME_UNKNOWN } : statusResult(known, config.secretKey, purchaseId);
     },
   };
 }
 
-/**
- * Sends one signed charge or order-status request and turns Flitt's answer into a charge result.
- * Never throws for a provider problem. Returns DUPLICATE_ORDER when Flitt already has this order_id.
- */
-async function call(
+type Answer = { raw: Record<string, unknown>; r: z.infer<typeof recurringResponseSchema> };
+
+/** Sends one signed request. UNKNOWN when it failed or the answer could not be read: Flitt may still have acted on it. */
+async function send(
   deps: FlittDeps,
   path: "/recurring" | "/status/order_id",
   request: Record<string, unknown>,
   purchaseId: string,
-  cardToken: string,
-): Promise<ChargeResponse | typeof DUPLICATE_ORDER> {
+): Promise<Answer | typeof UNKNOWN> {
   let raw: Record<string, unknown>;
   try {
     raw = await post(deps, path, request);
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
-    const code: ChargeErrorCode = timedOut ? "provider_timeout" : "provider_unreachable";
-    logFlitt("charge_error", { order_id: purchaseId, path, error: code });
-    return { ok: false, error: code };
+    logFlitt("charge_error", { order_id: purchaseId, path, error: timedOut ? "timeout" : "request_failed" });
+    return UNKNOWN;
   }
-
   const response = recurringResponseSchema.safeParse(raw);
   if (!response.success) {
     logFlitt("charge_error", { order_id: purchaseId, path, error: "bad_response" });
-    return { ok: false, error: "bad_provider_response" };
+    return UNKNOWN;
   }
   const r = response.data;
   logFlitt("charge", {
@@ -237,22 +246,47 @@ async function call(
     error_code: r.error_code,
     response_code: r.response_code,
   });
+  return { raw, r };
+}
 
-  if (r.error_code === ERROR_DUPLICATE_ORDER) return DUPLICATE_ORDER;
-  if (r.order_status === "approved") {
-    if (!verify(raw, deps.config().secretKey)) {
-      logFlitt("charge_error", { order_id: purchaseId, path, error: "bad_response_signature" });
-      return { ok: false, error: "bad_response_signature" };
-    }
-    if (!r.payment_id) return { ok: false, error: "missing_payment_id" };
-    return { ok: true, providerPaymentId: r.payment_id };
+/** An approved order, with a valid signature and a payment id, or null. */
+function approved({ raw, r }: Answer, secretKey: string, purchaseId: string, path: string): ChargeResponse | null {
+  if (r.order_status !== "approved") return null;
+  if (!verify(raw, secretKey)) {
+    logFlitt("charge_error", { order_id: purchaseId, path, error: "bad_response_signature" });
+    return { ok: false, error: "bad_response_signature" };
   }
+  if (!r.payment_id) return { ok: false, error: "missing_payment_id" };
+  return { ok: true, providerPaymentId: r.payment_id };
+}
+
+/** Flitt's answer to a charge request, or ASK_STATUS when it doesn't say for sure how the order ended. */
+function chargeResult(
+  answer: Answer,
+  secretKey: string,
+  purchaseId: string,
+  cardToken: string,
+): ChargeResponse | typeof ASK_STATUS {
+  const { r } = answer;
+  if (r.error_code === ERROR_DUPLICATE_ORDER || r.error_code === ERROR_APPLICATION) return ASK_STATUS;
+  if (r.order_status && NOT_FINAL.has(r.order_status)) return ASK_STATUS;
+  const ok = approved(answer, secretKey, purchaseId, "/recurring");
+  if (ok) return ok.ok ? ok : ASK_STATUS;
   const code = r.error_code ?? r.response_code;
   if (code !== undefined && TOKEN_ERRORS.has(code)) return { ok: false, error: "card_token_invalid" };
   if (r.order_status === "declined") return { ok: false, error: "card_declined" };
   // Flitt's signature errors repeat the signed string, which holds the token.
   const message = r.response_description || r.error_message || r.order_status || "declined";
   return { ok: false, error: message.split(cardToken).join("[token]") };
+}
+
+/** What the order-status lookup says. Only approved and declined are final; anything else stays unknown. */
+function statusResult(answer: Answer, secretKey: string, purchaseId: string): ChargeResponse {
+  const ok = approved(answer, secretKey, purchaseId, "/status/order_id");
+  if (ok?.ok) return ok;
+  if (ok) return { ok: false, error: OUTCOME_UNKNOWN }; // said approved, but we cannot verify it
+  if (answer.r.order_status === "declined") return { ok: false, error: "card_declined" };
+  return { ok: false, error: OUTCOME_UNKNOWN };
 }
 
 export const flittAdapter: PaymentAdapter = createFlittAdapter();

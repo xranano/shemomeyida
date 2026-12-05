@@ -3,7 +3,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { PaymentAdapter, Tetri } from "@/lib/contracts";
 import { getPaymentAdapter } from "./adapter";
+import type { ChargeErrorCode } from "./errors";
 import { decryptToken } from "./token-crypto";
+
+const OUTCOME_UNKNOWN: ChargeErrorCode = "provider_outcome_unknown";
 
 // chargeOnce(): the only way the gateway takes money. It charges an `approved` purchase at most once,
 // however often or however concurrently it is called, and always leaves the row `charged` or `failed`.
@@ -28,7 +31,8 @@ export interface ChargeDeps {
 export const PAYMENT_MESSAGES_KA = {
   card_declined: "გადახდა ვერ შესრულდა: ბარათმა უარი თქვა. სცადე სხვა ბარათი.",
   card_token_invalid: "შენახული ბარათის ვადა ამოიწურა. შეინახე ბარათი თავიდან.",
-  provider_unavailable: "გადახდის სერვისი დროებით მიუწვდომელია. სცადე მოგვიანებით.",
+  provider_outcome_unknown:
+    "გადახდის სერვისმა არ უპასუხა, ამიტომ ჯერ არ ვიცით, ჩამოგეჭრა თუ არა თანხა. სანამ თავიდან სცდი, შეამოწმე ბარათის ამონაწერი.",
   no_card: "შენახული ბარათი ვერ მოიძებნა. შეინახე ბარათი თავიდან.",
   other: "გადახდა ვერ შესრულდა. სცადე მოგვიანებით.",
 } as const;
@@ -40,9 +44,8 @@ export function messageFor(error: string | undefined): string {
       return PAYMENT_MESSAGES_KA.card_declined;
     case "card_token_invalid":
       return PAYMENT_MESSAGES_KA.card_token_invalid;
-    case "provider_timeout":
-    case "provider_unreachable":
-      return PAYMENT_MESSAGES_KA.provider_unavailable;
+    case "provider_outcome_unknown":
+      return PAYMENT_MESSAGES_KA.provider_outcome_unknown;
     case "no_card":
       return PAYMENT_MESSAGES_KA.no_card;
     default:
@@ -148,8 +151,9 @@ function errorName(thrown: unknown): string {
  * 2. Charges the user's active card with purchaseId as the provider's idempotency key.
  * 3. Ends in `charged` (with provider_payment_id) or `failed` (reason payment_failed, a Georgian
  *    message_ka, charged_total null), on every path, exceptions included.
- * 4. For a standing order: finish_order_if_full() after a charge, release_order_slot() after a failure.
- *    claim_order_slot() is the gateway's job, before it inserts the purchase.
+ * 4. For a standing order: finish_order_if_full() after a charge, release_order_slot() after a failure,
+ *    except provider_outcome_unknown (the card may have been charged), which keeps the slot and logs
+ *    [charge] ambiguous_outcome for a person to check. claim_order_slot() is the gateway's job.
  *
  * Throws only before the claim (a bad amount, or the database refusing the claim), when nothing has changed.
  */
@@ -170,13 +174,19 @@ export async function chargeOnce(
     .eq("status", "approved")
     .select("id, standing_order_id");
   if (error) throw new Error(`claiming the purchase failed (${error.code})`);
-  const claimed = z.array(claimedRow).parse(data ?? [])[0];
-  if (!claimed) {
+  const rows: unknown[] = Array.isArray(data) ? data : [];
+  if (rows.length === 0) {
     const result = await existingResult(input, deps.db);
     logCharge("not_claimed", { purchase_id: purchaseId, user_id: userId, error: result.error ?? null });
     return result;
   }
-  const orderId = claimed.standing_order_id;
+  // From here on the row is ours and in `charging`: nothing may throw before it is final.
+  const claimed = claimedRow.safeParse(rows[0]);
+  if (!claimed.success) {
+    logCharge("claim_unreadable", { purchase_id: purchaseId, user_id: userId });
+    return failPurchase(deps.db, purchaseId, "exception");
+  }
+  const orderId = claimed.data.standing_order_id;
 
   // An adapter throws only before it sends anything (configuration or programmer errors), so a throw means no charge.
   let response: Awaited<ReturnType<PaymentAdapter["charge"]>>;
@@ -193,15 +203,24 @@ export async function chargeOnce(
     await finish(deps.db, purchaseId, { status: "charged", provider_payment_id: response.providerPaymentId });
     result = { ok: true, providerPaymentId: response.providerPaymentId };
   } else {
-    const failure = response.ok ? "missing_payment_id" : (response.error ?? "declined");
-    const message_ka = messageFor(failure);
-    await finish(deps.db, purchaseId, { status: "failed", reason: "payment_failed", message_ka, charged_total: null });
-    result = { ok: false, reason: "payment_failed", message_ka, error: failure };
+    result = await failPurchase(deps.db, purchaseId, response.ok ? "missing_payment_id" : (response.error ?? "declined"));
   }
 
   logCharge(result.ok ? "charged" : "failed", { purchase_id: purchaseId, user_id: userId, error: result.error ?? null });
-  if (orderId) {
-    await callRpc(deps.db, result.ok ? "finish_order_if_full" : "release_order_slot", orderId, purchaseId);
+  // The card may have been charged: a person checks with the provider before anyone tries again.
+  const ambiguous = result.error === OUTCOME_UNKNOWN;
+  if (ambiguous) {
+    console.error("[charge] ambiguous_outcome", JSON.stringify({ purchase_id: purchaseId, user_id: userId, order_id: orderId }));
   }
+  if (orderId && result.ok) await callRpc(deps.db, "finish_order_if_full", orderId, purchaseId);
+  // An ambiguous charge keeps its slot, so the watcher can't buy the same thing again under a new id.
+  if (orderId && !result.ok && !ambiguous) await callRpc(deps.db, "release_order_slot", orderId, purchaseId);
   return result;
+}
+
+/** Ends a claimed purchase as failed / payment_failed, with the Georgian message for the failure. */
+async function failPurchase(client: SupabaseClient, purchaseId: string, failure: string): Promise<ChargeResult> {
+  const message_ka = messageFor(failure);
+  await finish(client, purchaseId, { status: "failed", reason: "payment_failed", message_ka, charged_total: null });
+  return { ok: false, reason: "payment_failed", message_ka, error: failure };
 }

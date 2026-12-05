@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPaymentProvider } from "@/lib/payments/adapter";
-import { TEST_CARD_APPROVE, TEST_CARD_DECLINE } from "@/lib/payments/test-cards";
 import { completeCardSave } from "@/lib/wallet/cards";
 
 // Card-save callbacks (U2).
 // POST: the provider's server callback, or the browser returning with ?return=1.
-// GET ?mock=1&user=<id>[&card=<published test card>]: the mock card-save flow (never when PAYMENT_PROVIDER=flitt).
-//   card=4444111155556666 saves a card that every mock charge declines. Only Flitt's two published
-//   test cards are accepted, so no other card number can pass through here.
+// GET ?mock=1&user=<id>[&outcome=approve|decline]: the mock card-save flow (never when PAYMENT_PROVIDER=flitt).
+//   outcome=decline saves a card that every mock charge declines. No card number goes in the URL.
 // Never log the body: it carries the card token.
 
 export const dynamic = "force-dynamic";
@@ -35,7 +33,7 @@ async function readBody(req: Request): Promise<unknown> {
 const mockQuery = z.object({
   mock: z.literal("1"),
   user: z.string().min(1),
-  card: z.enum([TEST_CARD_APPROVE, TEST_CARD_DECLINE]).optional(),
+  outcome: z.enum(["approve", "decline"]).optional(),
 });
 
 export async function GET(req: Request) {
@@ -50,7 +48,7 @@ export async function GET(req: Request) {
   if (!query.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
   try {
-    const outcome = await completeCardSave({ userId: query.data.user, card: query.data.card });
+    const outcome = await completeCardSave({ userId: query.data.user, outcome: query.data.outcome });
     return toSetup(req, outcome === "saved" ? "saved" : "failed");
   } catch (error) {
     console.error("[payments/callback] mock save failed", error instanceof Error ? error.message : "unknown");

@@ -3,6 +3,7 @@
 // 1. Two parallel chargeOnce() calls for one approved purchase make exactly one provider call; the row is `charged`.
 // 2. claim_order_slot() on an order with max_purchases=1 succeeds exactly once, even when called in parallel.
 // 3. A declining card ends the purchase `failed` / `payment_failed` with a Georgian message, and gives the slot back.
+// 4. An unknown provider outcome also ends `failed`, but keeps the standing order's slot.
 // It creates a throwaway user (user-u5-test) with its own rows, deletes all of them in `finally`, and prints what's left.
 // It never writes to audit_log (those rows can't be deleted).
 
@@ -182,6 +183,17 @@ async function main() {
   check(failed.charged_total === null, "charged_total is back to null");
   check(failed.message_ka === PAYMENT_MESSAGES_KA.card_declined, "message_ka is stored");
   check((await readSlots(orderId)) === 0, "release_order_slot gave the slot back (purchases_made = 0)");
+
+  console.log("4. an unknown provider outcome (the card may have been charged)");
+  const reclaim = await db().rpc("claim_order_slot", { p_order_id: orderId });
+  check(!reclaim.error && reclaim.data === true, "the order's slot is claimed again");
+  const third = await purchase({ source: "standing_order", standing_order_id: orderId });
+  const unsure: PaymentAdapter = { ...adapter, charge: async () => ({ ok: false, error: "provider_outcome_unknown" }) };
+  const unknown = await chargeOnce({ purchaseId: third, userId: USER, amount: AMOUNT }, { db: db(), adapter: unsure });
+  console.log(`  result: ${JSON.stringify(unknown)}`);
+  check(unknown.reason === "payment_failed" && unknown.error === "provider_outcome_unknown", "chargeOnce returns payment_failed / provider_outcome_unknown");
+  check((await readPurchase(third)).status === "failed", "row is failed, not left in charging");
+  check((await readSlots(orderId)) === 1, "the slot is kept (purchases_made = 1), so the watcher can't buy again");
 
   console.log("test-charge-once: ok");
 }

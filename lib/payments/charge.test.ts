@@ -162,10 +162,9 @@ test("an adapter that throws still leaves the row failed, never charging", async
   assert.equal(tables.purchases[0].status, "failed");
 });
 
-test("timeouts and expired tokens get their own messages", async () => {
+test("an unknown outcome and an expired token get their own messages", async () => {
   for (const [error, message] of [
-    ["provider_timeout", PAYMENT_MESSAGES_KA.provider_unavailable],
-    ["provider_unreachable", PAYMENT_MESSAGES_KA.provider_unavailable],
+    ["provider_outcome_unknown", PAYMENT_MESSAGES_KA.provider_outcome_unknown],
     ["card_token_invalid", PAYMENT_MESSAGES_KA.card_token_invalid],
   ] as const) {
     const { db } = fakeDb({ purchases: [purchase("p5")], cards: [{ ...approvingCard }] });
@@ -211,6 +210,39 @@ test("standing orders: finish_order_if_full after a charge, release_order_slot a
   const bad = fakeDb({ purchases: [purchase("p10", { standing_order_id: "o2" })], cards: [{ ...decliningCard }] });
   await chargeOnce({ purchaseId: "p10", userId: "u1", amount: 1000 }, { db: bad.db, adapter: createMockAdapter() });
   assert.deepEqual(bad.rpcs, ["release_order_slot(o2)"]);
+});
+
+test("an unknown outcome ends failed but keeps the standing order's slot, and is logged for a person", async () => {
+  const tables = { purchases: [purchase("p12", { standing_order_id: "o3" })], cards: [{ ...approvingCard }] };
+  const { db, rpcs } = fakeDb(tables);
+  const adapter: PaymentAdapter = {
+    ...createMockAdapter(),
+    charge: async () => ({ ok: false, error: "provider_outcome_unknown" }),
+  };
+  const logged: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args.map(String).join(" "));
+  try {
+    const result = await chargeOnce({ purchaseId: "p12", userId: "u1", amount: 1000 }, { db, adapter });
+    assert.equal(result.reason, "payment_failed");
+    assert.equal(result.error, "provider_outcome_unknown");
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(tables.purchases[0].status, "failed");
+  assert.equal(tables.purchases[0].charged_total, null);
+  assert.deepEqual(rpcs, [], "release_order_slot must not run");
+  assert.ok(logged.some((line) => line.includes("ambiguous_outcome") && line.includes("p12")));
+});
+
+test("a claimed row that can't be read ends failed without calling the provider", async () => {
+  const tables = { purchases: [purchase("p13", { standing_order_id: 42 })], cards: [{ ...approvingCard }] };
+  const { db } = fakeDb(tables);
+  const { adapter, counter } = countingAdapter();
+  const result = await chargeOnce({ purchaseId: "p13", userId: "u1", amount: 1000 }, { db, adapter });
+  assert.equal(result.reason, "payment_failed");
+  assert.equal(counter.calls, 0);
+  assert.equal(tables.purchases[0].status, "failed");
 });
 
 test("a charged purchase is never recorded as failed when its final write is refused", async () => {
