@@ -1,5 +1,117 @@
+import type { Decision, Product, ReasonCode, Tetri } from "@/lib/contracts";
+import { decide } from "@/lib/gateway";
+import { listProducts } from "@/lib/shop/catalog";
+import {
+  loadLastAttempts,
+  loadWatchableOrders,
+  recordAttempt,
+  type LastAttempt,
+  type WatchedOrder,
+} from "./orders";
+
 // Nino (N4): load active, confirmed standing orders, read the catalog, and call
 // the gateway with source "standing_order" for each order whose condition is met.
-export async function tick(): Promise<{ checked: number; fired: number }> {
-  return { checked: 0, fired: 0 };
+//
+// The watcher only proposes; the gateway decides and re-checks everything.
+// Condition: a visible, in-stock, new product with the order's model whose
+// price + delivery is at or below max_total. The cheapest such offer is chosen.
+//
+// It never asks twice for the same thing:
+// - while the last attempt is still waiting (needs_approval, pending, charging)
+// - for the same product at the same total it already tried
+// A new price or a different product counts as a new offer.
+
+export interface TickResult {
+  checked: number;
+  fired: number;
+  results: {
+    order_id: string;
+    product_id: string;
+    total: Tetri;
+    decision: Decision;
+    reason: ReasonCode | null;
+  }[];
+}
+
+const WAITING_STATUSES = new Set(["needs_approval", "pending", "charging"]);
+
+function total(p: Product): Tetri {
+  return p.price + p.delivery_fee;
+}
+
+function sameModel(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** The cheapest product that meets the order's condition, or null. */
+export function bestOffer(order: WatchedOrder, products: Product[]): Product | null {
+  const matches = products
+    .filter(
+      (p) =>
+        p.in_stock &&
+        p.condition === order.condition &&
+        sameModel(p.model, order.model) &&
+        total(p) <= order.max_total,
+    )
+    .sort((a, b) => total(a) - total(b));
+  return matches[0] ?? null;
+}
+
+/** True when the watcher should not call the gateway for this offer again. */
+export function alreadyTried(offer: Product, last: LastAttempt | undefined): boolean {
+  if (!last) return false;
+  if (WAITING_STATUSES.has(last.status)) return true;
+  return last.product_id === offer.id && last.total === total(offer);
+}
+
+async function runTick(): Promise<TickResult> {
+  const orders = await loadWatchableOrders();
+  const result: TickResult = { checked: orders.length, fired: 0, results: [] };
+  if (orders.length === 0) return result;
+
+  const [products, lastAttempts] = await Promise.all([
+    listProducts(),
+    loadLastAttempts(orders.map((o) => o.id)),
+  ]);
+
+  for (const order of orders) {
+    const offer = bestOffer(order, products);
+    if (!offer || alreadyTried(offer, lastAttempts.get(order.id))) continue;
+
+    const decision = await decide({
+      user_id: order.user_id,
+      source: "standing_order",
+      standing_order_id: order.id,
+      shop_id: offer.shop_id,
+      product_id: offer.id,
+      claimed_total: total(offer),
+    });
+    await recordAttempt(order, {
+      product_id: offer.id,
+      total: total(offer),
+      decision: decision.decision,
+      status: decision.decision,
+    });
+
+    result.fired += 1;
+    result.results.push({
+      order_id: order.id,
+      product_id: offer.id,
+      total: total(offer),
+      decision: decision.decision,
+      reason: decision.reason,
+    });
+  }
+  return result;
+}
+
+// One tick at a time per server: a price change and the pinger arriving
+// together share the running tick instead of firing twice.
+const globalTick = globalThis as unknown as { __watcherTick?: Promise<TickResult> };
+
+export async function tick(): Promise<TickResult> {
+  globalTick.__watcherTick ??= runTick().finally(() => {
+    globalTick.__watcherTick = undefined;
+  });
+  return globalTick.__watcherTick;
 }
