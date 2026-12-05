@@ -16,7 +16,7 @@ function deps(callerUserId: string | null) {
   const decided: PurchaseRequest[] = [];
   const handlerDeps: PurchaseHandlerDeps = {
     getCaller: async () => (callerUserId ? { userId: callerUserId, via: "mcp" } : null),
-    decide: async (req) => {
+    purchase: async (req) => {
       decided.push(req);
       return approved;
     },
@@ -71,4 +71,12 @@ test("a malformed body gets 400 bad_request and never reaches the gateway", asyn
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "bad_request");
   assert.equal(decided.length, 0);
+});
+
+test("passes the caller's request_id on, so a retried request can't charge twice", async () => {
+  const { handlerDeps, decided } = deps("user-42");
+
+  await handlePurchase(purchase({ ...body, request_id: "buy-7" }), handlerDeps);
+
+  assert.equal(decided[0].request_id, "buy-7");
 });
