@@ -6,8 +6,12 @@ import {
   type AuthAccount,
   type EmailConfirmer,
   type PasswordAuth,
+  type PasswordResetSender,
+  type PasswordUpdater,
   type SessionReader,
 } from "./ports";
+
+export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & PasswordUpdater & PasswordResetSender;
 
 /**
  * The browser's Supabase session, kept in HttpOnly cookies. The only file in lib/auth that
@@ -15,7 +19,7 @@ import {
  *
  * Create one per request (Supabase's rule): it remembers cache headers from its first write.
  */
-export async function cookieSession(): Promise<SessionReader & PasswordAuth & EmailConfirmer> {
+export async function cookieSession(): Promise<CookieSession> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) throw new AuthUnavailableError("NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY must be set");
@@ -75,9 +79,29 @@ export async function cookieSession(): Promise<SessionReader & PasswordAuth & Em
       const { error } =
         link.kind === "code"
           ? await client.auth.exchangeCodeForSession(link.code)
-          : await client.auth.verifyOtp({ token_hash: link.tokenHash, type: "email" });
+          : await client.auth.verifyOtp({
+              token_hash: link.tokenHash,
+              type: link.purpose === "recovery" ? "recovery" : "email",
+            });
       if (!error) return true;
       if (isClientError(error)) return false;
+      throw unavailable(error);
+    },
+
+    async updatePassword(newPassword) {
+      const { error } = await client.auth.updateUser({ password: newPassword });
+      if (!error) return { ok: true };
+      if (error.code === "same_password") return { ok: false, reason: "same_password" };
+      if (error.code === "weak_password") return { ok: false, reason: "weak_password" };
+      throw unavailable(error);
+    },
+
+    async sendPasswordReset(email, redirectUrl) {
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
+      if (!error) return { ok: true };
+      if (error.status === 429 || error.code?.startsWith("over_")) return { ok: false, reason: "rate_limited" };
+      // Any other "client" error (for example an unknown email) still gets the generic answer.
+      if (isClientError(error)) return { ok: true };
       throw unavailable(error);
     },
   };

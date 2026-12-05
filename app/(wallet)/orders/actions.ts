@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { StandingOrder } from "@/lib/contracts";
-import { DEMO_USER_ID } from "./data";
+import { requirePageUser } from "@/lib/auth";
 
 type Status = StandingOrder["status"];
 
@@ -20,7 +20,7 @@ const MOVES = {
 
 export type Move = keyof typeof MOVES;
 
-async function move(id: string, name: Move) {
+async function move(userId: string, id: string, name: Move) {
   const { from, to } = MOVES[name];
   const patch: Record<string, unknown> = { status: to };
   if (name === "confirm") patch.confirmed_at = new Date().toISOString();
@@ -29,7 +29,7 @@ async function move(id: string, name: Move) {
     .from("standing_orders")
     .update(patch)
     .eq("id", id)
-    .eq("user_id", DEMO_USER_ID) // TODO(U3): signed-in user
+    .eq("user_id", userId) // only the signed-in user's own orders
     .eq("status", from)
     .select("id");
 
@@ -39,9 +39,11 @@ async function move(id: string, name: Move) {
 }
 
 export async function orderAction(formData: FormData) {
+  // A server action is a public POST endpoint: check sign-in here too, not only on the page.
+  const { userId } = await requirePageUser();
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("move") ?? "") as Move;
   if (!id || !(name in MOVES)) redirect("/orders?error=stale");
-  await move(id, name);
+  await move(userId, id, name);
   redirect("/orders");
 }

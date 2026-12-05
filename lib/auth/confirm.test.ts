@@ -20,7 +20,7 @@ test("a good confirmation code sends the user to sign-in with a confirmed notice
   const redirectTo = await confirmEmail(new URL("https://wallet.example/api/auth/confirm?code=abc"), { confirmer });
 
   assert.equal(redirectTo, "/sign-in?confirmed=1");
-  assert.deepEqual(seen, [{ kind: "code", code: "abc" }]);
+  assert.deepEqual(seen, [{ kind: "code", code: "abc", purpose: "signup" }]);
 });
 
 test("a used or forged code lands on sign-in with a link_invalid notice", async () => {
@@ -49,7 +49,7 @@ test("a sign-up token_hash link is confirmed too (custom email template)", async
   );
 
   assert.equal(redirectTo, "/sign-in?confirmed=1");
-  assert.deepEqual(seen, [{ kind: "token_hash", tokenHash: "th1" }]);
+  assert.deepEqual(seen, [{ kind: "token_hash", tokenHash: "th1", purpose: "signup" }]);
 });
 
 test("ignores any next= or redirect_to= in the link, so it can't bounce users to another site", async () => {
@@ -61,4 +61,39 @@ test("ignores any next= or redirect_to= in the link, so it can't bounce users to
   );
 
   assert.equal(redirectTo, "/sign-in?confirmed=1");
+});
+
+test("a password-reset link signs the user in and sends them to set a new password", async () => {
+  const { confirmer, seen } = fakeConfirmer(true);
+
+  const redirectTo = await confirmEmail(
+    new URL("https://wallet.example/api/auth/confirm?token_hash=th2&type=recovery"),
+    { confirmer },
+  );
+
+  assert.equal(redirectTo, "/reset-password");
+  assert.deepEqual(seen, [{ kind: "token_hash", tokenHash: "th2", purpose: "recovery" }]);
+});
+
+test("a password-reset code (type=recovery in our redirect URL) is a recovery too", async () => {
+  const { confirmer, seen } = fakeConfirmer(true);
+
+  const redirectTo = await confirmEmail(
+    new URL("https://wallet.example/api/auth/confirm?type=recovery&code=c2"),
+    { confirmer },
+  );
+
+  assert.equal(redirectTo, "/reset-password");
+  assert.deepEqual(seen, [{ kind: "code", code: "c2", purpose: "recovery" }]);
+});
+
+test("a bad password-reset link goes back to forgot-password with a notice", async () => {
+  const { confirmer } = fakeConfirmer(false);
+
+  const redirectTo = await confirmEmail(
+    new URL("https://wallet.example/api/auth/confirm?token_hash=old&type=recovery"),
+    { confirmer },
+  );
+
+  assert.equal(redirectTo, "/forgot-password?error=link_invalid");
 });
