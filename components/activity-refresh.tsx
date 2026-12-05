@@ -48,8 +48,8 @@ export function NewRowHighlight({ ids }: { ids: string[] }) {
         if (seen.has(id)) continue;
         const el = document.getElementById(`activity-${id}`);
         if (!el) continue;
-        el.classList.add("bg-amber-400/25");
-        setTimeout(() => el.classList.remove("bg-amber-400/25"), 2500);
+        el.classList.add("bg-violet-soft");
+        setTimeout(() => el.classList.remove("bg-violet-soft"), 2500);
       }
     }
     w.__seenActivity = new Set(ids);
