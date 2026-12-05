@@ -25,6 +25,7 @@ export const REASON_KA: Record<ReasonCode, string> = {
   order_expired: "შეკვეთის ვადა ამოიწურა.",
   out_of_stock: "პროდუქტი აღარ არის მარაგში.",
   payment_failed: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
+  mandate_inactive: "აქტიური მანდატი არ გაქვთ, ან მისი ვადა ამოიწურა.", // added by Ilo (I1)
 };
 
 // ------------------------------------------------------------------ layout
