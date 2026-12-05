@@ -1,8 +1,20 @@
-export default function ShopAdminPage() {
-  return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-semibold">ფასების რედაქტორი</h1>
-      <p className="mt-2 text-sm text-neutral-500">Nino (N3, N7): live price editor and trap switches.</p>
-    </main>
-  );
+import { adminConfigured, isAdmin } from "@/lib/shop/admin-auth";
+import { LoginForm } from "./login-form";
+import { PriceEditor } from "./price-editor";
+
+export const dynamic = "force-dynamic";
+
+// Nino (N3, N7): live price editor and, later, trap switches. Password protected.
+export default async function ShopAdminPage() {
+  if (!adminConfigured()) {
+    return (
+      <main className="mx-auto max-w-md p-6">
+        <h1 className="text-2xl font-semibold">ფასების რედაქტორი</h1>
+        <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-800">
+          SHOP_ADMIN_PASSWORD არ არის მითითებული. დაამატეთ ის <code>.env</code> ფაილში.
+        </p>
+      </main>
+    );
+  }
+  return (await isAdmin()) ? <PriceEditor /> : <LoginForm />;
 }

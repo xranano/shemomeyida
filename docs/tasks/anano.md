@@ -9,6 +9,8 @@ MCP server, agent, wallet site, design. Tick a box when its "done when" check pa
 **Order:** A1 → A2 → A4 first (they need only the stubs already on `main`). Build A5–A7
 against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
+**Status (Sat 5 Dec, main `7b42f80`):** done A2, A4, A6, A7 · partly A1, A5, A8 · PR ready A3 (#16, waits for U3 #13) · not started A9.
+
 ---
 
 ## P0: the demo fails without these
@@ -17,6 +19,7 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the `Authorization: Bearer` header (never in the URL, issue #9).
   Demo agent: **Claude Code**. ✅ Works locally (`whoami` → `user-demo`).
   **Done when:** Claude Code connects to the deployed (Vercel) URL and lists the tool.
+  ⏳ Waiting for: the Vercel deploy with env vars set.
 
 - [x] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
   `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
@@ -30,28 +33,37 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   **Done when:** an order created in chat appears in the database as pending.
   ✅ Claude Code: create → pending_confirmation in Supabase → list → cancel, on U3's `lib/wallet` functions; refuses past/late deadlines and over-limit totals. Email waits for N5 (`TODO(N5)`).
 
-- [ ] **A4 · Agent instructions** · Needs: A2
+- [x] **A4 · Agent instructions** · Needs: A2
   Tool descriptions and server instructions in Georgian and English: always search before buying, never invent prices, explain denials to the user.
   **Done when:** three test conversations in Georgian behave correctly.
+  ✅ Claude Code, Georgian: AirPods → search, states 484.00 ₾, buys, confirms; Kindle → quotes 549.00 ₾, no buy; PS5 → not found, no buy.
 
 - [ ] **A5 · Wallet: sign-in and setup screen** · Needs: S1 ✅, U3
   Sign-in; "save card" button that starts the provider flow (U2); mandate form (monthly limit, allowed shops, expiry) with a sign button.
   Stub until then: mock adapter that marks a fake card as saved.
+  - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
+  - [ ] Sign-in (Ilo).
+  - [ ] Mandate form: waits for U3.
+  - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` and a public `APP_URL` (Vercel or a tunnel) so the callback arrives. Only the mock path is tested.
   **Done when:** a new user can save a card and sign a mandate.
 
-- [ ] **A6 · Wallet: standing orders screen** · Needs: U3
+- [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
+  Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
+  ⏳ Follow-up after U3 #13: switch the actions to U3's `transitionOrder`, add cancel for pending orders, use `Object.hasOwn` instead of `in`.
   **Done when:** cancelling an order in the browser changes its status in the database.
 
-- [ ] **A7 · Wallet: live activity feed** · Needs: U4
+- [x] **A7 · Wallet: live activity feed** · Needs: U4
   Home screen listing purchases, denials and approvals, newest first, updating without a refresh (poll every two seconds).
   **Done when:** a purchase appears within two seconds of happening.
+  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`, polls every 1.5 s (a refresh takes ~200 ms, so 2 s polling could miss the target); a test insert showed up in 0.9 s. Still reads `purchases` directly in `app/(wallet)/activity-data.ts`: switch to U4's activity function when it lands._
 
 ## P1: these raise the score
 
 - [ ] **A8 · Visual polish and Georgian copy** · Needs: A5–A7
   Consistent layout, clear empty and error states, a "simulated shop" label on the shop pages.
   **Done when:** no raw error or English placeholder shows in the demo path.
+  Partly done (PR #18): shared wallet header, Georgian error and not-found pages, notice banner, "simulated shop" label. Left: a final pass over the whole demo path once A5 is complete.
 
 - [ ] **A9 · Slide design pass** · Needs: E4
   **Done when:** the deck uses one template and includes the two architecture diagrams.

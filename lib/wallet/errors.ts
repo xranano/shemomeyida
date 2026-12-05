@@ -1,6 +1,21 @@
-// Expected wallet failures. Routes turn them into `{ error: code, ...details }` with `status`.
+// Expected wallet failures. Routes turn them into `{ error: code, message_ka, ...details }` with `status`.
 
 export type WalletErrorCode = "forbidden" | "not_found" | "no_card" | "no_mandate" | "bad_transition";
+
+/** Every error code a wallet route can answer with. */
+export type WalletResponseCode = WalletErrorCode | "unauthorized" | "bad_request" | "internal";
+
+/** What the user sees for each code. Same informal register as the rest of the wallet. */
+export const MESSAGES_KA: Record<WalletResponseCode, string> = {
+  unauthorized: "ჯერ შედი სისტემაში.",
+  forbidden: "ამას მხოლოდ შენ აკეთებ საფულიდან. აგენტს ეს უფლება არ აქვს.",
+  not_found: "ჩანაწერი ვერ მოიძებნა.",
+  no_card: "ჯერ შეინახე ბარათი.",
+  no_mandate: "აქტიური მანდატი არ გაქვს. ჯერ ხელი მოაწერე მანდატს.",
+  bad_transition: "შეკვეთის ახლანდელ მდგომარეობაში ეს მოქმედება შეუძლებელია.",
+  bad_request: "მონაცემები არასწორია. შეამოწმე და სცადე თავიდან.",
+  internal: "რაღაც შეცდომა მოხდა. სცადე ცოტა ხანში.",
+};
 
 const STATUS: Record<WalletErrorCode, 403 | 404 | 409> = {
   forbidden: 403,
@@ -12,6 +27,7 @@ const STATUS: Record<WalletErrorCode, 403 | 404 | 409> = {
 
 export class WalletError extends Error {
   readonly status: 403 | 404 | 409;
+  readonly message_ka: string;
 
   constructor(
     readonly code: WalletErrorCode,
@@ -19,6 +35,7 @@ export class WalletError extends Error {
   ) {
     super(code);
     this.status = STATUS[code];
+    this.message_ka = MESSAGES_KA[code];
   }
 }
 

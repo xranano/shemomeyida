@@ -45,6 +45,27 @@ export interface PurchaseResult {
   charged_total: Tetri | null;
 }
 
+// One line in the wallet's live feed (GET /api/wallet/activity, U4).
+export interface ActivityEvent {
+  id: string; // purchase id, or the approval id for approved_by_user
+  kind:
+    | "purchase"
+    | "denied"
+    | "approval_needed"
+    | "approved_by_user"
+    | "rejected_by_user"
+    | "payment_failed";
+  at: string; // ISO: the purchase's updated_at, or the approval's decided_at
+  source: "chat" | "standing_order";
+  standing_order_id: string | null;
+  product_id: string;
+  product_name: string;
+  shop_id: string;
+  total: Tetri | null; // charged_total, or else the catalog's price + delivery_fee now
+  reason: ReasonCode | null;
+  message_ka: string | null;
+}
+
 export interface Mandate {
   id: string;
   user_id: string;
@@ -77,4 +98,19 @@ export interface PaymentAdapter {
     amount: Tetri,
     purchaseId: string,
   ): Promise<{ ok: boolean; providerPaymentId?: string; error?: string }>;
+}
+
+// Wallet API (I9a). Every wallet route answers errors in this shape.
+export interface ApiError {
+  error: string; // machine code, e.g. "unauthorized"
+  message_ka: string; // ready to show the user
+}
+
+/** GET /api/auth/me: the signed-in user and how far their setup is. */
+export interface MeResponse {
+  user_id: string;
+  email: string;
+  has_card: boolean;
+  has_active_mandate: boolean;
+  has_mcp_secret: boolean;
 }
