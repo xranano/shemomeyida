@@ -113,7 +113,7 @@ export function PriceEditor() {
 
       <table className="mt-4 w-full text-sm">
         <thead>
-          <tr className="border-b text-left text-neutral-500">
+          <tr className="border-b border-neutral-200 text-left text-neutral-500">
             <th className="py-2">პროდუქტი</th>
             <th>ფასი</th>
             <th>მიწოდება</th>
@@ -194,7 +194,7 @@ function ProductRow({
   const gel = (t: Tetri) => (t / 100).toFixed(2);
 
   return (
-    <tr className={`border-b align-top ${product.visible ? "" : "text-neutral-400"}`}>
+    <tr className={`border-b border-neutral-200 align-top ${product.visible ? "" : "text-neutral-400"}`}>
       <td className="py-2 pr-2">
         <div className="font-medium">{product.name}</div>
         <div className="text-xs text-neutral-500">
@@ -208,7 +208,7 @@ function ProductRow({
           value={priceDraft ?? gel(product.price)}
           onChange={(e) => setPriceDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && saveDrafts()}
-          className="w-24 rounded border px-2 py-1"
+          className="w-24 rounded border border-neutral-300 px-2 py-1"
         />
         <div className="mt-1 flex gap-1">
           {QUICK_STEPS_GEL.map((step) => {
@@ -233,7 +233,7 @@ function ProductRow({
           value={feeDraft ?? gel(product.delivery_fee)}
           onChange={(e) => setFeeDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && saveDrafts()}
-          className="w-20 rounded border px-2 py-1"
+          className="w-20 rounded border border-neutral-300 px-2 py-1"
         />
         {dirty && (
           <div className="mt-1 flex gap-1">

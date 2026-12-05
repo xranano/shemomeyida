@@ -240,3 +240,35 @@ export async function resetCatalog(): Promise<void> {
     if (upsertError) fail("products", upsertError);
   }
 }
+
+// ------------------------------------------------------- shop pages (N2)
+
+/** What the shop pages show: a visible product plus its regular price. */
+export interface ShopItem extends Product {
+  /** The template price (seed_products, or the fixtures in memory). Higher than price = on sale. */
+  regular_price: Tetri;
+}
+
+/** Regular prices by product id, from the template catalog. */
+async function regularPrices(): Promise<Map<string, Tetri>> {
+  if (!usingDatabase()) return new Map(FIXTURE_PRODUCTS.map((p) => [p.id, p.price]));
+  const { data, error } = await db().from("seed_products").select("id, price");
+  if (error) fail("seed_products", error);
+  return new Map((data ?? []).map((r) => [r.id as string, r.price as Tetri]));
+}
+
+function withRegular(p: Product, regular: Map<string, Tetri>): ShopItem {
+  return { ...p, regular_price: regular.get(p.id) ?? p.price };
+}
+
+/** Visible products for the shop pages, each with its regular price. */
+export async function listShopItems(filter: ProductFilter = {}): Promise<ShopItem[]> {
+  const [products, regular] = await Promise.all([listProducts(filter), regularPrices()]);
+  return products.map((p) => withRegular(p, regular));
+}
+
+/** One visible product for its page, or null if unknown or hidden. */
+export async function getShopItem(id: string): Promise<ShopItem | null> {
+  const [product, regular] = await Promise.all([getProduct(id), regularPrices()]);
+  return product ? withRegular(product, regular) : null;
+}
