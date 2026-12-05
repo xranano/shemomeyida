@@ -43,20 +43,20 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Stub until then: mock adapter that marks a fake card as saved.
   - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
   - [ ] Sign-in (Ilo).
-  - [ ] Mandate form: waits for U3.
+  - [x] Mandate form: monthly limit (GEL → tetri), allowed shops, expiry and a sign button, saved with U3's `createMandate`. The active mandate shows its limit, what's left this month, shops and expiry. Georgian errors for no card, bad limit, no shops and past expiry. User is still `user-demo`.
   - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` and a public `APP_URL` (Vercel or a tunnel) so the callback arrives. Only the mock path is tested.
   **Done when:** a new user can save a card and sign a mandate.
 
 - [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
   Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
-  ⏳ Follow-up after U3 #13: switch the actions to U3's `transitionOrder`, add cancel for pending orders, use `Object.hasOwn` instead of `in`.
+  ✅ Follow-up after U3: the actions now use `transitionOrder(userId, id, action, "human")`. The action name is checked with U3's `transitionInput` zod enum. Pending orders get a cancel button ("უარყოფა"). `bad_transition`/`not_found` → `?error=stale`, anything else → `?error=db`.
   **Done when:** cancelling an order in the browser changes its status in the database.
 
 - [x] **A7 · Wallet: live activity feed** · Needs: U4
   Home screen listing purchases, denials and approvals, newest first, updating without a refresh (poll every two seconds).
   **Done when:** a purchase appears within two seconds of happening.
-  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`, polls every 1.5 s (a refresh takes ~200 ms, so 2 s polling could miss the target); a test insert showed up in 0.9 s. Still reads `purchases` directly in `app/(wallet)/activity-data.ts`: switch to U4's activity function when it lands._
+  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`. Reads U4's `listActivity` (`lib/wallet/activity.ts`) server-side via `app/(wallet)/activity-data.ts`, including payment failures and user approvals/rejections. Polls every 1 s, because one render (feed + budget + orders) takes up to ~0.6 s in dev; test purchases showed up in 0.6–1.5 s. U4 shows only settled purchases (charged, denied, needs approval, failed, rejected), not in-flight ones._
 
 ## P1: these raise the score
 
