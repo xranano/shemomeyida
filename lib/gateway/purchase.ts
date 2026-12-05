@@ -5,11 +5,12 @@ import type { Assessment } from "./index";
 import { REASON_MESSAGES } from "./messages";
 import type { AuditEvent, AuditPayload } from "./audit";
 import { databasePurchaseDeps } from "./purchase.db";
+import type { RateLimiter } from "./rateLimit";
 
 // processPurchase(): a decision becomes a purchase. Called by trusted server code only
 // (the MCP buy_now tool, the watcher, the signed-in purchase route): it trusts request.user_id.
 //
-//   decide → record the purchase → charge once → place the shop order → audit each step
+//   rate limit → decide → record the purchase → charge once → place the shop order → audit each step
 //
 // Retrying with the same request_id returns the first result and never charges again.
 
@@ -60,6 +61,8 @@ export interface PurchaseDeps {
   shop: ShopOrderPlacer;
   /** Appends to the audit chain (I3). Returns false instead of throwing. */
   audit(event: AuditEvent, payload: AuditPayload): Promise<boolean>;
+  /** Purchase requests per user per minute (I8). */
+  rateLimiter: RateLimiter;
 }
 
 export async function processPurchase(
@@ -69,6 +72,7 @@ export async function processPurchase(
   const purchaseId = purchaseIdFor(request);
   const earlier = await deps.purchases.find(purchaseId, request.user_id);
   if (earlier) return finishApproved(earlier, deps);
+  if (!deps.rateLimiter.allow(request.user_id)) return rateLimited(purchaseId, request, deps);
 
   const assessment = await deps.assess(request);
   const result = await takeOrderSlot(request, assessment.result, deps);
@@ -81,6 +85,16 @@ export async function processPurchase(
   await deps.audit("decision", decisionPayload(row));
   if (result.decision !== "approved") return { ...result, purchase_id: purchaseId };
   return finishApproved(row, deps);
+}
+
+/**
+ * Too many requests from this user (I8). Nothing is assessed, charged or recorded in purchases
+ * (a flood shouldn't fill the table); only the audit chain notes it, with the user id alone.
+ */
+async function rateLimited(purchaseId: string, request: PurchaseRequest, deps: PurchaseDeps): Promise<PurchaseResult> {
+  await deps.audit("rate_limited", { user_id: request.user_id });
+  const message = REASON_MESSAGES.rate_limited;
+  return { decision: "denied", reason: "rate_limited", message_ka: message.ka, message_en: message.en, purchase_id: purchaseId, charged_total: null };
 }
 
 /**

@@ -26,6 +26,7 @@ export const REASON_KA: Record<ReasonCode, string> = {
   out_of_stock: "პროდუქტი აღარ არის მარაგში.",
   payment_failed: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
   mandate_inactive: "აქტიური მანდატი არ გაქვთ, ან მისი ვადა ამოიწურა.", // added by Ilo (I1)
+  rate_limited: "ძალიან ბევრი მოთხოვნა ცოტა ხანში. სცადე ერთ წუთში.", // added by Ilo (I8)
 };
 
 // ------------------------------------------------------------------ layout
