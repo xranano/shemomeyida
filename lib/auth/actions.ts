@@ -3,11 +3,14 @@
 import { redirect } from "next/navigation";
 import type { ApiError } from "@/lib/contracts";
 import { appBaseUrl } from "@/lib/shops/registry";
+import { supabaseLinkIssuer } from "./adminLinks";
 import { dbUserDirectory } from "./directory";
+import { memoryThrottle, type EmailLinkDeps } from "./emailLinks";
 import { getSessionUser } from "./index";
 import { signIn, signUp, type AuthFormCode } from "./password";
 import { changePassword, requestPasswordReset, setNewPassword } from "./passwordReset";
 import { AuthUnavailableError } from "./ports";
+import { gmailAuthMailer } from "./mailer";
 import { cookieSession } from "./session";
 
 /**
@@ -38,6 +41,13 @@ const CHECK_EMAIL_KA = "თუ ეს ელფოსტა ახალია, 
 const RESET_SENT_KA = "თუ ამ ელფოსტით ანგარიში არსებობს, პაროლის აღდგენის ბმული გამოგიგზავნეთ.";
 const PASSWORD_CHANGED_KA = "პაროლი შეიცვალა.";
 
+// One sign-up or reset email per address per minute (per server instance).
+const emailThrottle = memoryThrottle(60_000);
+
+function emailLinkDeps(): EmailLinkDeps {
+  return { links: supabaseLinkIssuer(), mailer: gmailAuthMailer(), throttle: emailThrottle, appUrl: appBaseUrl() };
+}
+
 function failed(code: AuthFormCode | "auth_unavailable"): AuthFormState {
   return { ok: false, error: code, message_ka: MESSAGES_KA[code] };
 }
@@ -67,7 +77,7 @@ export async function signInAction(_previous: AuthFormState, formData: FormData)
 export async function signUpAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
   return whenAvailable("sign-up", async () => {
     const input = { email: formData.get("email"), password: formData.get("password") };
-    const result = await signUp(input, { auth: await cookieSession(), appUrl: appBaseUrl() });
+    const result = await signUp(input, emailLinkDeps());
     // The same answer for a new email and an existing one, so the form can't be used to find accounts.
     return result.ok ? { ok: true, message_ka: CHECK_EMAIL_KA } : failed(result.code);
   });
@@ -80,10 +90,7 @@ export async function signOutAction(): Promise<void> {
 
 export async function forgotPasswordAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
   return whenAvailable("password reset request", async () => {
-    const result = await requestPasswordReset(
-      { email: formData.get("email") },
-      { sender: await cookieSession(), appUrl: appBaseUrl() },
-    );
+    const result = await requestPasswordReset({ email: formData.get("email") }, emailLinkDeps());
     return result.ok ? { ok: true, message_ka: RESET_SENT_KA } : failed(result.code);
   });
 }

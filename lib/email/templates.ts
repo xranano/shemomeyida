@@ -9,7 +9,13 @@ import { formatGel } from "@/lib/money";
 // orderConfirmation exists for the design but is not sent today: users
 // confirm standing orders in the wallet.
 
-export type EmailKind = "order_confirmation" | "purchase_made" | "purchase_denied" | "approval_needed";
+export type EmailKind =
+  | "order_confirmation"
+  | "purchase_made"
+  | "purchase_denied"
+  | "approval_needed"
+  | "account_confirmation"
+  | "password_reset";
 
 export interface EmailMessage {
   kind: EmailKind;
@@ -320,5 +326,30 @@ export function approvalNeeded(o: ApprovalNeededInput): EmailMessage {
     primary: { label: "დადასტურება", url: o.approve_url },
     secondary: { label: "უარყოფა", url: o.reject_url },
     footer: "თუ 2 საათში არ უპასუხებ, შესყიდვა არ მოხდება. ბმულები ერთჯერადია.",
+  });
+}
+
+// ------------------------------------------------- account emails (Ilo, I9b)
+// Sent by lib/auth instead of Supabase's mailer, which allows only a few emails an hour.
+
+/** 5 · Confirm a new account's email. */
+export function accountConfirmation(o: { confirm_url: string }): EmailMessage {
+  return build("account_confirmation", "დაადასტურე ელფოსტა: შემომეყიდა", {
+    status: { color: "purple", text: "ერთი ნაბიჯი დარჩა" },
+    title: "დაადასტურე, რომ ეს შენი ელფოსტაა",
+    body: "ანგარიში შეიქმნა. შესასვლელად ჯერ დაადასტურე ელფოსტა ქვემოთ ღილაკით.",
+    primary: { label: "ელფოსტის დადასტურება", url: o.confirm_url },
+    footer: "თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ წაშალე ეს წერილი: ანგარიში დაუდასტურებელი დარჩება.",
+  });
+}
+
+/** 6 · Reset a forgotten password. */
+export function passwordReset(o: { reset_url: string }): EmailMessage {
+  return build("password_reset", "პაროლის აღდგენა: შემომეყიდა", {
+    status: { color: "blue", text: "პაროლის აღდგენა" },
+    title: "დააყენე ახალი პაროლი",
+    body: "ვიღაცამ (იმედია, შენ) პაროლის აღდგენა მოითხოვა. ახალი პაროლის დასაყენებლად დააჭირე ღილაკს.",
+    primary: { label: "ახალი პაროლის დაყენება", url: o.reset_url },
+    footer: "ბმული ერთჯერადია და მალე იწურება. თუ ეს შენ არ მოგითხოვია, წაშალე წერილი: პაროლი არ შეიცვლება.",
   });
 }

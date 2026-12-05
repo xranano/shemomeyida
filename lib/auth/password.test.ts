@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { signIn, signUp } from "./password";
+import type { EmailLinkDeps } from "./emailLinks";
 import type { AuthAccount, PasswordAuth, PasswordSignInResult, UserDirectory } from "./ports";
 
 /** A fake password provider that records what it was asked. */
@@ -11,7 +12,6 @@ function fakeAuth(signInResult: PasswordSignInResult) {
       calls.signIn += 1;
       return signInResult;
     },
-    signUp: async () => ({ ok: true }),
     signOut: async () => {
       calls.signOut += 1;
     },
@@ -71,45 +71,39 @@ test("sign-in signs out and reports account_not_ready when the users row is miss
   assert.equal(calls.signOut, 1);
 });
 
-/** A fake that records the sign-up call. */
-function fakeSignUp() {
-  const calls: { email: string; confirmUrl: string }[] = [];
-  const auth: PasswordAuth = {
-    signInWithPassword: async () => ({ ok: false, reason: "invalid_credentials" }),
-    signUp: async (email, _password, confirmUrl) => {
-      calls.push({ email, confirmUrl });
-      return { ok: true };
-    },
-    signOut: async () => {},
+/** Sign-up deps that record what would be emailed. */
+function signUpDeps() {
+  const sent: string[] = [];
+  const deps: EmailLinkDeps = {
+    links: { signupLink: async () => ({ ok: true, tokenHash: "t1" }), recoveryLink: async () => ({ ok: true, tokenHash: "t1" }) },
+    mailer: { sendSignupConfirmation: async (email) => void sent.push(email), sendPasswordReset: async () => {} },
+    throttle: { allow: () => true },
+    appUrl: "https://wallet.example",
   };
-  return { auth, calls };
+  return { deps, sent };
 }
 
-test("sign-up refuses a password shorter than 8 characters without asking the provider", async () => {
-  const { auth, calls } = fakeSignUp();
+test("sign-up refuses a password shorter than 8 characters without emailing anything", async () => {
+  const { deps, sent } = signUpDeps();
 
-  const result = await signUp({ email: "nino@example.com", password: "short" }, { auth, appUrl: "https://wallet.example" });
+  const result = await signUp({ email: "nino@example.com", password: "short" }, deps);
 
   assert.deepEqual(result, { ok: false, code: "weak_password" });
-  assert.equal(calls.length, 0);
+  assert.equal(sent.length, 0);
 });
 
-test("sign-up sends the confirmation link to our own confirm route, built from APP_URL", async () => {
-  const { auth, calls } = fakeSignUp();
+test("sign-up refuses a malformed email", async () => {
+  const { deps, sent } = signUpDeps();
 
-  const result = await signUp(
-    { email: " Nino@Example.com", password: "correct horse battery" },
-    { auth, appUrl: "https://wallet.example/" },
-  );
+  assert.deepEqual(await signUp({ email: "nope", password: "a good password" }, deps), { ok: false, code: "invalid_request" });
+  assert.equal(sent.length, 0);
+});
+
+test("sign-up normalises the email before sending the confirmation", async () => {
+  const { deps, sent } = signUpDeps();
+
+  const result = await signUp(validInput, deps);
 
   assert.deepEqual(result, { ok: true });
-  assert.deepEqual(calls, [{ email: "nino@example.com", confirmUrl: "https://wallet.example/api/auth/confirm" }]);
-});
-
-test("sign-up passes the provider's rate limit through so the form can say 'try later'", async () => {
-  const auth: PasswordAuth = { ...fakeSignUp().auth, signUp: async () => ({ ok: false, reason: "rate_limited" }) };
-
-  const result = await signUp(validInput, { auth, appUrl: "https://wallet.example" });
-
-  assert.deepEqual(result, { ok: false, code: "rate_limited" });
+  assert.deepEqual(sent, ["nino@example.com"]);
 });

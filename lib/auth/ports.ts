@@ -22,13 +22,11 @@ export type PasswordSignInResult =
   | { ok: true; account: AuthAccount }
   | { ok: false; reason: "invalid_credentials" | "email_not_confirmed" };
 
-export type SignUpResult = { ok: true } | { ok: false; reason: "weak_password" | "rate_limited" };
 
 /** Email + password sign-in that keeps the session in a cookie. Supabase hashes the password. */
 export interface PasswordAuth {
   signInWithPassword(email: string, password: string): Promise<PasswordSignInResult>;
   /** confirmUrl: where the verification email's link sends the user back to. */
-  signUp(email: string, password: string, confirmUrl: string): Promise<SignUpResult>;
   signOut(): Promise<void>;
 }
 
@@ -82,7 +80,26 @@ export interface PasswordUpdater {
   updatePassword(newPassword: string): Promise<PasswordUpdateResult>;
 }
 
-/** Emails a password-reset link. Says nothing about whether the email has an account. */
-export interface PasswordResetSender {
-  sendPasswordReset(email: string, redirectUrl: string): Promise<{ ok: true } | { ok: false; reason: "rate_limited" }>;
+/**
+ * Creates the account (or finds it) and hands back the email-link token instead of letting
+ * Supabase send the email. We send it ourselves, so Supabase's mail limit doesn't apply.
+ */
+export type IssuedLink =
+  | { ok: true; tokenHash: string }
+  | { ok: false; reason: "already_confirmed" | "unknown_user" | "weak_password" };
+
+export interface AuthLinkIssuer {
+  signupLink(email: string, password: string): Promise<IssuedLink>;
+  recoveryLink(email: string): Promise<IssuedLink>;
+}
+
+/** Sends the account emails. Throws AuthUnavailableError when the email can't be sent. */
+export interface AuthMailer {
+  sendSignupConfirmation(email: string, link: string): Promise<void>;
+  sendPasswordReset(email: string, link: string): Promise<void>;
+}
+
+/** Says whether another email may go to this address now (stops inbox flooding). */
+export interface SendThrottle {
+  allow(key: string): boolean;
 }

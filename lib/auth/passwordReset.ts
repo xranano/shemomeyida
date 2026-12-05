@@ -1,26 +1,17 @@
 import { z } from "zod";
 import { email, MAX_PASSWORD_LENGTH, MIN_NEW_PASSWORD_LENGTH, type AuthFormCode } from "./password";
-import type { PasswordAuth, PasswordResetSender, PasswordUpdater } from "./ports";
+import { sendRecoveryLink, type EmailLinkDeps } from "./emailLinks";
+import type { PasswordAuth, PasswordUpdater } from "./ports";
 
 export type PasswordFormResult = { ok: true } | { ok: false; code: AuthFormCode };
 
 const ResetRequestInput = z.object({ email });
 
-/**
- * "Forgot password": emails a reset link. The same answer whether or not the email has an
- * account, so the form can't be used to find accounts.
- */
-export async function requestPasswordReset(
-  input: unknown,
-  deps: { sender: PasswordResetSender; appUrl: string },
-): Promise<PasswordFormResult> {
+/** "Forgot password": emails a reset link. Same answer whether or not the email has an account. */
+export async function requestPasswordReset(input: unknown, deps: EmailLinkDeps): Promise<PasswordFormResult> {
   const parsed = ResetRequestInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_request" };
-
-  // type=recovery tells /api/auth/confirm to send the user on to /reset-password.
-  const redirectUrl = new URL("/api/auth/confirm?type=recovery", deps.appUrl).toString();
-  const outcome = await deps.sender.sendPasswordReset(parsed.data.email, redirectUrl);
-  return outcome.ok ? { ok: true } : { ok: false, code: outcome.reason };
+  return sendRecoveryLink(parsed.data.email, deps);
 }
 
 /** Checks a new password and asks the provider to set it. Short ones never reach the provider. */
