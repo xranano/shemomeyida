@@ -29,9 +29,10 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Stub until then: write straight to the table, or to an in-memory list if U3 isn't ready.
   **Done when:** an order created in chat appears in the database as pending.
 
-- [ ] **A4 · Agent instructions** · Needs: A2
+- [x] **A4 · Agent instructions** · Needs: A2
   Tool descriptions and server instructions in Georgian and English: always search before buying, never invent prices, explain denials to the user.
   **Done when:** three test conversations in Georgian behave correctly.
+  ✅ Claude Code, Georgian: AirPods → search, states 484.00 ₾, buys, confirms; Kindle → quotes 549.00 ₾, no buy; PS5 → not found, no buy.
 
 - [ ] **A5 · Wallet: sign-in and setup screen** · Needs: S1 ✅, U3
   Sign-in; "save card" button that starts the provider flow (U2); mandate form (monthly limit, allowed shops, expiry) with a sign button.
