@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product, Tetri } from "@/lib/contracts";
 import { formatGel } from "@/lib/money";
 import type { ShopItem } from "@/lib/shop/catalog";
+import { productImage } from "@/lib/shop/images";
 import { SHOPS, shopName } from "@/lib/shop/shops";
 
 // Nino (N2): the shop's pages. They poll the catalog so a price change in the
@@ -140,6 +142,30 @@ export function ShopHeader() {
   );
 }
 
+/** The product's photo if it has one, otherwise its emoji icon. */
+function ProductPicture({
+  item,
+  className,
+  sizes,
+  priority = false,
+}: {
+  item: Product;
+  className: string;
+  sizes: string;
+  priority?: boolean;
+}) {
+  const image = productImage(item.id);
+  return (
+    <div className={`relative flex items-center justify-center overflow-hidden bg-slate-100 ${className}`}>
+      {image ? (
+        <Image src={image.src} alt={item.name} fill sizes={sizes} priority={priority} className="object-cover" />
+      ) : (
+        <span aria-hidden>{productIcon(item)}</span>
+      )}
+    </div>
+  );
+}
+
 function PriceTag({ item, size = "md" }: { item: ShopItem; size?: "md" | "lg" }) {
   const percent = discountPercent(item);
   const big = size === "lg" ? "text-5xl" : "text-3xl";
@@ -185,19 +211,17 @@ function ProductCard({ item, justDropped }: { item: ShopItem; justDropped: boole
       } ${item.in_stock ? "" : "opacity-60"}`}
     >
       {justDropped ? (
-        <span className="absolute left-3 top-3 animate-pulse rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-amber-950 motion-reduce:animate-none">
+        <span className="absolute left-3 top-3 z-10 animate-pulse rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-amber-950 motion-reduce:animate-none">
           ფასი დაეცა!
         </span>
       ) : (
         onSale && (
-          <span className="absolute left-3 top-3 rounded-full bg-red-600 px-3 py-1 text-sm font-bold text-white">
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-red-600 px-3 py-1 text-sm font-bold text-white">
             ფასდაკლება
           </span>
         )
       )}
-      <div className="flex h-36 items-center justify-center rounded-xl bg-slate-100 text-7xl" aria-hidden>
-        {productIcon(item)}
-      </div>
+      <ProductPicture item={item} className="h-48 rounded-xl text-7xl" sizes="(min-width: 1024px) 360px, 90vw" />
       <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
         <span>{shopName(item.shop_id)}</span>
         <span>·</span>
@@ -290,11 +314,21 @@ export function ProductDetail({ initialItem }: { initialItem: ShopItem }) {
           ← ყველა პროდუქტი
         </Link>
         <div className="mt-4 grid gap-8 md:grid-cols-2">
-          <div
-            className="flex aspect-square items-center justify-center rounded-3xl bg-white text-[10rem] shadow-sm"
-            aria-hidden
-          >
-            {productIcon(item)}
+          <div>
+            <ProductPicture
+              item={item}
+              className="aspect-square rounded-3xl bg-white text-[10rem] shadow-sm"
+              sizes="(min-width: 768px) 480px, 90vw"
+              priority
+            />
+            {productImage(item.id) && (
+              <p className="mt-2 text-xs text-slate-400">
+                ფოტო:{" "}
+                <a href={productImage(item.id)!.source} target="_blank" rel="noreferrer" className="underline">
+                  {productImage(item.id)!.photographer} / Unsplash
+                </a>
+              </p>
+            )}
           </div>
           <div>
             <div className="text-sm text-slate-500">
