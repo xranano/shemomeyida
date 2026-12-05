@@ -7,14 +7,14 @@ export type WalletResponseCode = WalletErrorCode | "unauthorized" | "bad_request
 
 /** What the user sees for each code. Same informal register as the rest of the wallet. */
 export const MESSAGES_KA: Record<WalletResponseCode, string> = {
-  unauthorized: "ჯერ შედი სისტემაში.",
-  forbidden: "ამას მხოლოდ შენ აკეთებ საფულიდან. აგენტს ეს უფლება არ აქვს.",
+  unauthorized: "გასაგრძელებლად შედი შენს ანგარიშზე.",
+  forbidden: "ამ მოქმედების შესრულება მხოლოდ შენ შეგიძლია. აგენტს ამის უფლება არ აქვს.",
   not_found: "ჩანაწერი ვერ მოიძებნა.",
-  no_card: "ჯერ შეინახე ბარათი.",
-  no_mandate: "აქტიური მანდატი არ გაქვს. ჯერ ხელი მოაწერე მანდატს.",
-  bad_transition: "შეკვეთის ახლანდელ მდგომარეობაში ეს მოქმედება შეუძლებელია.",
-  bad_request: "მონაცემები არასწორია. შეამოწმე და სცადე თავიდან.",
-  internal: "რაღაც შეცდომა მოხდა. სცადე ცოტა ხანში.",
+  no_card: "გასაგრძელებლად დაამატე საბანკო ბარათი.",
+  no_mandate: "შესყიდვების წესები არ არის აქტიური. გასაგრძელებლად გაააქტიურე შესყიდვების წესები.",
+  bad_transition: "დავალების მიმდინარე სტატუსით ეს მოქმედება შეუძლებელია.",
+  bad_request: "შეამოწმე შეყვანილი მონაცემები და სცადე ხელახლა.",
+  internal: "დაფიქსირდა შეცდომა. სცადე მოგვიანებით.",
 };
 
 const STATUS: Record<WalletErrorCode, 403 | 404 | 409> = {

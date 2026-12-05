@@ -1,9 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PaymentAdapter } from "@/lib/contracts";
-import { createMockAdapter } from "./mock";
+import { createMockAdapter, isCrossSiteRequest } from "./mock";
 
 type ChargeResponse = Awaited<ReturnType<PaymentAdapter["charge"]>>;
+
+test("the mock card page URL carries no user id", async () => {
+  const { redirectUrl } = await createMockAdapter().startCardSave("user-demo");
+  const url = new URL(redirectUrl);
+  assert.equal(url.pathname, "/api/payments/callback");
+  assert.deepEqual([...url.searchParams.keys()], ["mock"]);
+  assert.ok(!redirectUrl.includes("user-demo"));
+});
+
+test("only another site's request counts as cross-site", () => {
+  const withSite = (site?: string) => new Headers(site === undefined ? {} : { "sec-fetch-site": site });
+  assert.equal(isCrossSiteRequest(withSite("cross-site")), true);
+  assert.equal(isCrossSiteRequest(withSite("same-site")), true);
+  assert.equal(isCrossSiteRequest(withSite("same-origin")), false);
+  assert.equal(isCrossSiteRequest(withSite("none")), false);
+  assert.equal(isCrossSiteRequest(withSite()), false);
+});
 
 test("outcome decline saves a decline token; any other save gives a normal one", async () => {
   const adapter = createMockAdapter();

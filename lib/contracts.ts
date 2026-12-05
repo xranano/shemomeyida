@@ -35,12 +35,14 @@ export type ReasonCode =
   | "order_not_confirmed"
   | "order_expired"
   | "out_of_stock"
-  | "payment_failed";
+  | "payment_failed"
+  | "mandate_inactive"; // I1: no mandate, or it is revoked or expired
 
 export interface PurchaseResult {
   decision: Decision;
   reason: ReasonCode | null;
   message_ka: string | null;
+  message_en: string | null; // I1: same message in English, so the agent never invents one
   purchase_id: string | null;
   charged_total: Tetri | null;
 }

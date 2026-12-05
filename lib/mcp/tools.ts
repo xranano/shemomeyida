@@ -1,11 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Product, PurchaseRequest } from "@/lib/contracts";
+import { notifyPurchase } from "@/lib/email/notify";
 import { screen } from "@/lib/firewall";
 import { decide } from "@/lib/gateway";
 import { formatGel } from "@/lib/money";
 import { searchProducts, ShopUnavailableError } from "@/lib/shops/client";
 import { SHOP_IDS } from "@/lib/shops/registry";
+import { registerOrderTools } from "./order-tools";
 
 // Anano (A2, A3): the five MCP tools the chat agent calls.
 // The agent never holds card data and cannot activate an order or create a mandate.
@@ -105,7 +107,7 @@ export function registerTools(server: McpServer): void {
       } catch (err) {
         if (err instanceof ShopUnavailableError) {
           console.error("[mcp] search_products:", err.message);
-          return failure("მაღაზია ახლა მიუწვდომელია, სცადე თავიდან.", "The shop is unavailable right now, try again.");
+          return failure("მაღაზია დროებით მიუწვდომელია. სცადე მოგვიანებით.", "The shop is unavailable right now, try again.");
         }
         throw err;
       }
@@ -121,7 +123,7 @@ export function registerTools(server: McpServer): void {
         "pass the shop_id, product_id and total from that search. The gateway decides: `approved` → confirm " +
         "with `charged_total_gel` (or the searched `total_gel`); `needs_approval` → the user must approve " +
         "by email; `denied` → explain with `message_ka`. Never retry or work around a denial. " +
-        "ყიდვა ახლავე, მანდატის ფარგლებში. უარყოფა აუხსენი `message_ka`-ით და თავიდან არ ცადო.",
+        "შესყიდვა ახლავე, შესყიდვების წესების ფარგლებში. უარყოფის მიზეზი აუხსენი `message_ka`-ით და ხელახლა არ სცადო.",
       inputSchema: {
         shop_id: z.enum(SHOP_IDS).describe("shop_id from search_products"),
         product_id: z.string().trim().min(1).max(100).describe("product_id from search_products"),
@@ -145,6 +147,7 @@ export function registerTools(server: McpServer): void {
       try {
         // TODO(A2/I2): switch to Ilo's processPurchase() (decide → charge → shop order → audit) when it exists.
         const result = await decide(request);
+        await notifyPurchase(request, result); // never throws: a failed email does not fail the purchase
         return ok({
           decision: result.decision,
           reason: result.reason,
@@ -155,8 +158,10 @@ export function registerTools(server: McpServer): void {
         });
       } catch (err) {
         console.error("[mcp] buy_now:", err instanceof Error ? err.message : err);
-        return failure("ყიდვა ვერ მოხერხდა, სცადე თავიდან.", "The purchase could not be processed, try again.");
+        return failure("შესყიდვა ვერ დასრულდა. შეამოწმე გადახდის სტატუსი, სანამ ხელახლა სცდი.", "The purchase could not be processed, try again.");
       }
     },
   );
+
+  registerOrderTools(server);
 }
