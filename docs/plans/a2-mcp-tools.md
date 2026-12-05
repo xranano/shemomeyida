@@ -1,8 +1,11 @@
 # A2 plan: `search_products` and `buy_now`
 
-Owner: Anano · Priority: P0 · Needs: A1 ✅, S3 ✅ · Branch: `a2-mcp-tools`
+Owner: Anano · Priority: P0 · Needs: A1 ✅, S3 ✅, **Nino's PR #11 merged** · Branch: `a2-mcp-tools`
 
-**Done when:** in Claude Code (and later claude.ai), *"find AirPods and buy them"* makes the
+> **Build after PR #11 (N1) merges.** The shop client uses N1's `?shop_id=` and `?id=`. On the
+> old route those are ignored, and `?id=` would return the whole list instead of one product.
+
+**Done when:** in Claude Code (the demo agent), *"find AirPods and buy them"* makes the
 agent call `search_products`, then `buy_now`, and report the gateway's decision.
 
 ## Principles
@@ -35,7 +38,7 @@ Chat: "ვიყიდე AirPods 4, 484.00 ₾"  /  or explains the denial
 | File | Change |
 | --- | --- |
 | `lib/shops/registry.ts` | **New.** Known shops: `{ id, name, baseUrl }`. Today `shop-a` and `shop-b`, both at `${base}/api/shop`. `base` = `APP_URL`, else `https://${VERCEL_URL}`, else `http://localhost:3000` |
-| `lib/shops/client.ts` | **New.** `searchProducts(query, shopId?)` → `GET {shop}/products?query=…&shop_id=…`, and `getProduct(shopId, productId)` → `GET {shop}/products?id=…` (404 = not found). Both params come from Nino's N1 branch. Validates each product against a zod schema of `Product`; drops invalid rows; 5 s timeout |
+| `lib/shops/client.ts` | **New.** `searchProducts(query, shopId?)` → `GET {shop}/products?query=…&shop_id=…`, and `getProduct(shopId, productId)` → `GET {shop}/products?id=…` (404 = not found). Both params come from Nino's N1 (PR #11). `getProduct` must check that the returned `shop_id` equals the requested one, because `?id=` looks up by product id only; a mismatch counts as not found. Validates each product against a zod schema of `Product`; drops invalid rows; 5 s timeout |
 | `lib/mcp/tools.ts` | Register `search_products` and `buy_now`. Keep `whoami` as a health check |
 | `lib/mcp/server.ts` | Short line in the instructions about the two tools (full rules are A4) |
 

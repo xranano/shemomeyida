@@ -17,13 +17,24 @@ npm run watcher        # in a second terminal: pings the watcher every 5 s
 
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
-## Connect a chat client (MCP)
+## Connect the chat agent (MCP)
 
-1. Generate a secret (`openssl rand -hex 24`) and set `MCP_USER_KEYS="<secret>:user-demo"` in `.env`.
-2. The server is at `/api/mcp`. Clients that accept headers send `Authorization: Bearer <secret>`;
-   clients that take only a URL use `https://<host>/api/mcp?key=<secret>`.
-3. Locally, test with `npx @modelcontextprotocol/inspector`. To reach your laptop from a chat client
-   before Vercel is set up, run a tunnel such as `cloudflared tunnel --url http://localhost:3000`.
+The demo agent is **Claude Code**, connected to the wallet's MCP server at `/api/mcp`.
+The server reads the per-user secret **only from a header** (`Authorization: Bearer <secret>`
+or `x-mcp-secret`), never from the URL, so it never lands in logs.
+
+1. Put a secret in `.env`: `echo "MCP_USER_KEYS=$(openssl rand -hex 24):user-demo" >> .env`
+2. Start the app: `npm run dev`
+3. From the repo folder, add the server to Claude Code (local scope, so the secret stays out of git):
+
+   ```bash
+   claude mcp add --transport http shemomeyida http://localhost:3000/api/mcp --header "Authorization: Bearer $(sed -n 's/^MCP_USER_KEYS=\(.*\):user-demo$/\1/p' .env)"
+   ```
+
+4. Run `claude`, type `/mcp` to check it is connected, then ask it to call `whoami`.
+
+Never use `--scope project` here: it would write the secret into `.mcp.json` in this public repo.
+For a deployed server, use the same command with the Vercel URL.
 
 ## Stack
 
