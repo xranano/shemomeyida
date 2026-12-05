@@ -1,8 +1,13 @@
-export default function ProductPage() {
-  return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-semibold">პროდუქტი</h1>
-      <p className="mt-2 text-sm text-neutral-500">Nino (N2): product page.</p>
-    </main>
-  );
+import { notFound } from "next/navigation";
+import { getShopItem } from "@/lib/shop/catalog";
+import { ProductDetail } from "../shop-ui";
+
+export const dynamic = "force-dynamic";
+
+// Nino (N2): one product. Hidden or unknown products are a 404.
+export default async function ProductPage({ params }: { params: Promise<{ productId: string }> }) {
+  const { productId } = await params;
+  const item = await getShopItem(productId);
+  if (!item) notFound();
+  return <ProductDetail initialItem={item} />;
 }

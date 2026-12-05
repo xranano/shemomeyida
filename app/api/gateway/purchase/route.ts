@@ -1,10 +1,15 @@
-import { NextResponse } from "next/server";
-import type { PurchaseRequest } from "@/lib/contracts";
+import { getCaller } from "@/lib/auth";
+import { AuthUnavailableError } from "@/lib/auth/ports";
+import { authUnavailableResponse } from "@/lib/auth/authenticate";
 import { decide } from "@/lib/gateway";
+import { handlePurchase } from "@/lib/gateway/purchaseHandler";
 
 // Ilo (I2): on approval create the purchase row, charge, place the shop order.
 export async function POST(request: Request) {
-  const body = (await request.json()) as PurchaseRequest;
-  const result = await decide(body);
-  return NextResponse.json(result);
+  try {
+    return await handlePurchase(request, { getCaller, decide });
+  } catch (error) {
+    if (error instanceof AuthUnavailableError) return authUnavailableResponse();
+    throw error;
+  }
 }

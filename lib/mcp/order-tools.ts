@@ -158,7 +158,7 @@ export function registerOrderTools(server: McpServer): void {
           max_purchases,
         });
 
-        // TODO(N5): send the confirmation email for this order here (Nino's N5, with the signed N6 link).
+        // No confirmation email: N5 decided users confirm new orders in the wallet (lib/email/notify.ts).
 
         return ok({
           ok: true,

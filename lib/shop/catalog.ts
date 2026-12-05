@@ -1,13 +1,15 @@
 import type { Product, Tetri } from "@/lib/contracts";
-import { FIXTURE_PRODUCTS } from "@/lib/fixtures";
+import { db } from "@/lib/db";
+import { SHOP_PRODUCTS } from "./products-data";
 
 // Nino (N1): the shop's catalog and orders. Every shop route and page goes through
-// this file. For now the data lives in server memory, seeded from the fixtures;
-// when Ujera's tables exist (U1, PR #10), only this file switches to Supabase.
-// Shapes follow those tables: `products` (+ visible) and `shop_orders`.
+// this file.
 //
-// Memory is per server process: changes survive file saves in `npm run dev`
-// but are lost on restart, and are not shared between Vercel instances.
+// With SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY set, data lives in the
+// `products`, `seed_products` and `shop_orders` tables (U1). Without them it
+// lives in server memory, seeded from products-data.ts: changes survive file saves
+// in `npm run dev` but are lost on restart and are not shared between Vercel
+// instances.
 
 /** A catalog row: the contract Product plus the shop-only `visible` flag (trap switches, N7). */
 export interface ShopProduct extends Product {
@@ -26,24 +28,25 @@ export interface ShopOrder {
 
 export type ProductChanges = Partial<Pick<ShopProduct, "price" | "delivery_fee" | "in_stock" | "visible">>;
 
-interface Store {
-  products: Map<string, ShopProduct>;
-  orders: ShopOrder[];
+export interface ProductFilter {
+  query?: string;
+  shop_id?: string;
 }
 
-// Kept on globalThis so hot reload in development does not reset the catalog.
-const globalStore = globalThis as unknown as { __shopCatalog?: Store };
+export type RecordOrderResult =
+  | { ok: true; order: ShopOrder; duplicate: boolean }
+  | { ok: false; error: "unknown_product" | "out_of_stock" };
 
-function freshStore(): Store {
-  return {
-    products: new Map(FIXTURE_PRODUCTS.map((p) => [p.id, { ...p, visible: true }])),
-    orders: [],
-  };
+const PRODUCT_COLUMNS =
+  "id, shop_id, name, model, condition, price, delivery_fee, currency, in_stock, description, visible";
+const ORDER_COLUMNS = "id, shop_id, product_id, purchase_id, total, created_at";
+
+function usingDatabase(): boolean {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-function store(): Store {
-  globalStore.__shopCatalog ??= freshStore();
-  return globalStore.__shopCatalog;
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`${what}: ${error.message}`);
 }
 
 /** Strips shop-only fields so public responses match the contract exactly. */
@@ -51,11 +54,6 @@ function toProduct(p: ShopProduct): Product {
   const { visible, ...product } = p;
   void visible;
   return product;
-}
-
-export interface ProductFilter {
-  query?: string;
-  shop_id?: string;
 }
 
 function matches(p: ShopProduct, filter: ProductFilter): boolean {
@@ -69,35 +67,87 @@ function matches(p: ShopProduct, filter: ProductFilter): boolean {
   );
 }
 
+// ---------------------------------------------------------------- in memory
+
+interface Store {
+  products: Map<string, ShopProduct>;
+  orders: ShopOrder[];
+}
+
+// Kept on globalThis so hot reload in development does not reset the catalog.
+const globalStore = globalThis as unknown as { __shopCatalog?: Store };
+
+function freshStore(): Store {
+  return {
+    products: new Map(SHOP_PRODUCTS.map((p) => [p.id, { ...p, visible: true }])),
+    orders: [],
+  };
+}
+
+function store(): Store {
+  globalStore.__shopCatalog ??= freshStore();
+  return globalStore.__shopCatalog;
+}
+
+// ------------------------------------------------------------- shared reads
+
+/** Every row, including hidden ones, sorted by shop then name. */
+async function allRows(): Promise<ShopProduct[]> {
+  if (!usingDatabase()) return [...store().products.values()].map((p) => ({ ...p }));
+  const { data, error } = await db()
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .order("shop_id")
+    .order("name");
+  if (error) fail("products", error);
+  return data as ShopProduct[];
+}
+
+async function oneRow(id: string): Promise<ShopProduct | null> {
+  if (!usingDatabase()) {
+    const p = store().products.get(id);
+    return p ? { ...p } : null;
+  }
+  const { data, error } = await db().from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle();
+  if (error) fail("products", error);
+  return data as ShopProduct | null;
+}
+
+// ------------------------------------------------------------------ public
+
 /** Visible products matching the search text (name, model or id) and shop. Empty filter returns all visible. */
 export async function listProducts(filter: ProductFilter = {}): Promise<Product[]> {
-  return [...store().products.values()]
-    .filter((p) => p.visible && matches(p, filter))
-    .map(toProduct);
+  return (await allRows()).filter((p) => p.visible && matches(p, filter)).map(toProduct);
 }
 
 /** One visible product, or null if unknown or hidden. */
 export async function getProduct(id: string): Promise<Product | null> {
-  const product = store().products.get(id);
+  const product = await oneRow(id);
   return product?.visible ? toProduct(product) : null;
 }
 
 /** Every product including hidden ones, with the visible flag. Admin (N3, N7) only. */
 export async function listAllProducts(): Promise<ShopProduct[]> {
-  return [...store().products.values()].map((p) => ({ ...p }));
+  return allRows();
 }
 
 /** Changes price, delivery fee, stock or visibility. Returns the updated row, or null if unknown. */
 export async function updateProduct(id: string, changes: ProductChanges): Promise<ShopProduct | null> {
-  const product = store().products.get(id);
-  if (!product) return null;
-  Object.assign(product, changes);
-  return { ...product };
+  if (!usingDatabase()) {
+    const product = store().products.get(id);
+    if (!product) return null;
+    Object.assign(product, changes);
+    return { ...product };
+  }
+  const { data, error } = await db()
+    .from("products")
+    .update(changes)
+    .eq("id", id)
+    .select(PRODUCT_COLUMNS)
+    .maybeSingle();
+  if (error) fail("products", error);
+  return data as ShopProduct | null;
 }
-
-export type RecordOrderResult =
-  | { ok: true; order: ShopOrder; duplicate: boolean }
-  | { ok: false; error: "unknown_product" | "out_of_stock" };
 
 /**
  * Records a shop order for a purchase. The same purchase_id never creates two
@@ -105,32 +155,120 @@ export type RecordOrderResult =
  * Hidden products count as unknown.
  */
 export async function recordOrder(productId: string, purchaseId: string): Promise<RecordOrderResult> {
-  const s = store();
-  const existing = s.orders.find((o) => o.purchase_id === purchaseId);
-  if (existing) return { ok: true, order: { ...existing }, duplicate: true };
+  const existing = await findOrder(purchaseId);
+  if (existing) return { ok: true, order: existing, duplicate: true };
 
-  const product = s.products.get(productId);
+  const product = await oneRow(productId);
   if (!product?.visible) return { ok: false, error: "unknown_product" };
   if (!product.in_stock) return { ok: false, error: "out_of_stock" };
 
-  const order: ShopOrder = {
-    id: crypto.randomUUID(),
+  const fields = {
     shop_id: product.shop_id,
     product_id: product.id,
     purchase_id: purchaseId,
     total: product.price + product.delivery_fee,
-    created_at: new Date().toISOString(),
   };
-  s.orders.push(order);
-  return { ok: true, order: { ...order }, duplicate: false };
+
+  if (!usingDatabase()) {
+    const order: ShopOrder = { id: crypto.randomUUID(), ...fields, created_at: new Date().toISOString() };
+    store().orders.push(order);
+    return { ok: true, order: { ...order }, duplicate: false };
+  }
+
+  const { data, error } = await db().from("shop_orders").insert(fields).select(ORDER_COLUMNS).single();
+  if (error?.code === "23505") {
+    // Another request inserted the same purchase_id a moment ago.
+    const raced = await findOrder(purchaseId);
+    if (raced) return { ok: true, order: raced, duplicate: true };
+  }
+  if (error) fail("shop_orders", error);
+  return { ok: true, order: data as ShopOrder, duplicate: false };
+}
+
+async function findOrder(purchaseId: string): Promise<ShopOrder | null> {
+  if (!usingDatabase()) {
+    const o = store().orders.find((x) => x.purchase_id === purchaseId);
+    return o ? { ...o } : null;
+  }
+  const { data, error } = await db()
+    .from("shop_orders")
+    .select(ORDER_COLUMNS)
+    .eq("purchase_id", purchaseId)
+    .maybeSingle();
+  if (error) fail("shop_orders", error);
+  return data as ShopOrder | null;
 }
 
 /** Orders received, newest first. */
 export async function listOrders(): Promise<ShopOrder[]> {
-  return [...store().orders].reverse().map((o) => ({ ...o }));
+  if (!usingDatabase()) return [...store().orders].reverse().map((o) => ({ ...o }));
+  const { data, error } = await db()
+    .from("shop_orders")
+    .select(ORDER_COLUMNS)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) fail("shop_orders", error);
+  return data as ShopOrder[];
 }
 
-/** Restores the fixture catalog and clears orders (for rehearsals). Supabase: reset_demo(). */
+/**
+ * Restores prices, stock and visibility from the template catalog.
+ * Memory: products-data.ts, and orders are cleared.
+ * Database: products are copied back from seed_products; shop_orders are kept,
+ * because they belong to purchases (a full demo reset is reset_demo(), U6).
+ */
 export async function resetCatalog(): Promise<void> {
-  globalStore.__shopCatalog = freshStore();
+  if (!usingDatabase()) {
+    globalStore.__shopCatalog = freshStore();
+    return;
+  }
+  const { data: seed, error } = await db()
+    .from("seed_products")
+    .select("id, shop_id, name, model, condition, price, delivery_fee, currency, in_stock, description");
+  if (error) fail("seed_products", error);
+  const seedRows = (seed ?? []).map((row) => ({ ...row, visible: true }));
+
+  const ids = seedRows.map((r) => r.id);
+  const del = db().from("products").delete();
+  const { error: delError } = await (ids.length
+    ? del.not("id", "in", `(${ids.map((id) => `"${id}"`).join(",")})`)
+    : del.neq("id", ""));
+  if (delError) fail("products", delError);
+
+  if (seedRows.length) {
+    const { error: upsertError } = await db().from("products").upsert(seedRows);
+    if (upsertError) fail("products", upsertError);
+  }
+}
+
+// ------------------------------------------------------- shop pages (N2)
+
+/** What the shop pages show: a visible product plus its regular price. */
+export interface ShopItem extends Product {
+  /** The template price (seed_products, or products-data.ts in memory). Higher than price = on sale. */
+  regular_price: Tetri;
+}
+
+/** Regular prices by product id, from the template catalog. */
+async function regularPrices(): Promise<Map<string, Tetri>> {
+  if (!usingDatabase()) return new Map(SHOP_PRODUCTS.map((p) => [p.id, p.price]));
+  const { data, error } = await db().from("seed_products").select("id, price");
+  if (error) fail("seed_products", error);
+  return new Map((data ?? []).map((r) => [r.id as string, r.price as Tetri]));
+}
+
+function withRegular(p: Product, regular: Map<string, Tetri>): ShopItem {
+  return { ...p, regular_price: regular.get(p.id) ?? p.price };
+}
+
+/** Visible products for the shop pages, each with its regular price. */
+export async function listShopItems(filter: ProductFilter = {}): Promise<ShopItem[]> {
+  const [products, regular] = await Promise.all([listProducts(filter), regularPrices()]);
+  return products.map((p) => withRegular(p, regular));
+}
+
+/** One visible product for its page, or null if unknown or hidden. */
+export async function getShopItem(id: string): Promise<ShopItem | null> {
+  const [product, regular] = await Promise.all([getProduct(id), regularPrices()]);
+  return product ? withRegular(product, regular) : null;
 }

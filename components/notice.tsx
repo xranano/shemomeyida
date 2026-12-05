@@ -1,0 +1,92 @@
+import Link from "next/link";
+
+// Anano (A8): shared empty and error states for the wallet and shop pages.
+
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+}: {
+  icon?: string;
+  title: string;
+  children?: React.ReactNode;
+  action?: { href: string; label: string };
+}) {
+  return (
+    <div className="mt-8 rounded-[18px] border border-dashed border-field bg-white px-6 py-12 text-center">
+      {icon && (
+        <div className="mb-3 text-4xl" aria-hidden>
+          {icon}
+        </div>
+      )}
+      <p className=" font-semibold text-neutral-800">{title}</p>
+      {children && <div className="mx-auto mt-1 max-w-md text-sm text-neutral-500">{children}</div>}
+      {action && (
+        <Link
+          href={action.href}
+          className="mt-5 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+        >
+          {action.label}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export function ErrorBanner({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <div role="alert" className="mt-4 flex gap-3 rounded-lg border border-orange bg-white px-4 py-3 text-sm text-orange-ink">
+      <span aria-hidden>⚠️</span>
+      <div>
+        {title && <p className="font-semibold">{title}</p>}
+        <div>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Full-page fallback for error.tsx boundaries. Never shows the raw error. */
+export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeHref?: string }) {
+  return (
+    <main className="mx-auto max-w-xl px-6 py-16 text-center">
+      <div className="text-5xl" aria-hidden>
+        🔌
+      </div>
+      <h1 className="mt-4 text-2xl font-semibold">რაღაც ვერ გამოვიდა</h1>
+      <p className="mt-2 text-neutral-500">მონაცემები ვერ ჩაიტვირთა. სცადე თავიდან რამდენიმე წამში.</p>
+      <div className="mt-6 flex justify-center gap-3">
+        {reset && (
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+          >
+            თავიდან ცდა
+          </button>
+        )}
+        <Link href={homeHref} className="rounded-md border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100">
+          მთავარ გვერდზე
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+export function NotFoundPage({ homeHref = "/", homeLabel = "მთავარ გვერდზე" }: { homeHref?: string; homeLabel?: string }) {
+  return (
+    <main className="mx-auto max-w-xl px-6 py-16 text-center">
+      <div className="text-5xl" aria-hidden>
+        🔍
+      </div>
+      <h1 className="mt-4 text-2xl font-semibold">გვერდი ვერ მოიძებნა</h1>
+      <p className="mt-2 text-neutral-500">ასეთი გვერდი არ არსებობს ან წაშლილია.</p>
+      <Link
+        href={homeHref}
+        className="mt-6 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+      >
+        {homeLabel}
+      </Link>
+    </main>
+  );
+}
