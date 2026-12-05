@@ -18,10 +18,11 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Demo agent: **Claude Code**. ✅ Works locally (`whoami` → `user-demo`).
   **Done when:** Claude Code connects to the deployed (Vercel) URL and lists the tool.
 
-- [ ] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
+- [x] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
   `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
   Stub until then: the stub gateway and the three fixture products.
   **Done when:** from chat, "find AirPods and buy them" returns a decision.
+  ✅ Claude Code: search → buy_now → "approved" (stub gateway). Real denials arrive with Ilo's I1, without changes here.
 
 - [ ] **A3 · Tools: `create_standing_order`, `list_standing_orders`, `cancel_standing_order`** · Needs: A1, U3
   `create_standing_order` saves the order as `pending_confirmation` and triggers the confirmation email (N5).
