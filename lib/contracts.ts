@@ -23,6 +23,7 @@ export interface PurchaseRequest {
   shop_id: string;
   product_id: string;
   claimed_total: Tetri; // logged only, never trusted
+  request_id?: string; // I2: idempotency key; the same key from the same user never charges twice
 }
 
 export type Decision = "approved" | "needs_approval" | "denied";
