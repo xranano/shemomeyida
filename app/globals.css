@@ -96,7 +96,23 @@ body {
   outline-offset: 2px;
 }
 
+/* The phone menu drops in a few pixels from under the header. */
+.menu-enter {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .menu-enter {
+    @starting-style {
+      transform: none;
+    }
+  }
   .press:active:not(:disabled) {
     transform: none;
   }
