@@ -5,6 +5,7 @@ import type { PaymentAdapter } from "@/lib/contracts";
 import { getPaymentAdapter, getPaymentProvider, type PaymentProvider } from "@/lib/payments/adapter";
 import { CallbackError } from "@/lib/payments/errors";
 import { decryptToken, encryptToken } from "@/lib/payments/token-crypto";
+import { toIso, WalletError } from "./errors";
 
 // Saved cards. The token is stored encrypted (card_token_enc) and never leaves
 // the server: nothing here returns it except getActiveCardToken(), which is for
@@ -125,6 +126,67 @@ export async function completeCardSave(
   );
   console.info("[cards] saved", JSON.stringify({ user_id: card.data.userId, card_id: cardId, created }));
   return "saved";
+}
+
+const cardViewSchema = z.object({
+  id: z.string(),
+  provider: z.enum(["mock", "flitt", "tbc"]),
+  masked_card: z.string().nullable(),
+  created_at: z.string(),
+});
+
+/** What the wallet shows about a card. Never the token. */
+export type CardView = z.infer<typeof cardViewSchema>;
+
+/** The user's active cards, without the token. */
+export async function listCards(
+  userId: string,
+  deps: { db: SupabaseClient } = { db: db() },
+): Promise<CardView[]> {
+  const { data, error } = await deps.db
+    .from("cards")
+    .select("id, provider, masked_card, created_at")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`listing cards failed (${error.code})`);
+  return z
+    .array(cardViewSchema)
+    .parse(data ?? [])
+    .map((card) => ({ ...card, created_at: toIso(card.created_at) }));
+}
+
+/** The provider's hosted card page. The card is saved later, by the callback. */
+export async function startCardSave(
+  userId: string,
+  deps: { adapter: PaymentAdapter } = { adapter: getPaymentAdapter() },
+): Promise<{ redirectUrl: string }> {
+  return deps.adapter.startCardSave(userId);
+}
+
+/** Marks the user's card removed. Throws not_found for a card that isn't theirs or isn't active. */
+export async function removeCard(
+  userId: string,
+  cardId: string,
+  deps: { db: SupabaseClient } = { db: db() },
+): Promise<void> {
+  const { data, error } = await deps.db
+    .from("cards")
+    .update({ status: "removed" })
+    .eq("id", cardId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .select("id");
+  if (error) throw new Error(`removing the card failed (${error.code})`);
+  if (!data || data.length === 0) throw new WalletError("not_found");
+}
+
+/** The id of the user's active card, or null. */
+export async function getActiveCardId(
+  userId: string,
+  deps: { db: SupabaseClient } = { db: db() },
+): Promise<string | null> {
+  return (await findActiveCard(deps.db, userId))?.id ?? null;
 }
 
 /** The decrypted token of the user's active card. Server-side charging only. */
