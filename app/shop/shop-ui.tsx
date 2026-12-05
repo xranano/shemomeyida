@@ -127,7 +127,7 @@ export function ShopHeader() {
   return (
     <>
       <div className="bg-amber-300 px-4 py-1.5 text-center text-sm font-medium text-amber-950">
-        ⚠️ სიმულირებული მაღაზია · simulated shop — დემონსტრაციისთვის, ნამდვილი გაყიდვა არ ხდება
+        ⚠️ <strong>სიმულირებული მაღაზია</strong> — მხოლოდ დემონსტრაციისთვის, ნამდვილი გაყიდვა არ ხდება
       </div>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
@@ -285,8 +285,19 @@ export function Catalog({ initialItems }: { initialItems: ShopItem[] }) {
           />
         </div>
 
-        {shown.length === 0 ? (
-          <p className="mt-16 text-center text-slate-500">ვერაფერი მოიძებნა.</p>
+        {items.length === 0 ? (
+          <div className="mt-16 text-center text-slate-500">
+            <div className="text-5xl" aria-hidden>
+              📦
+            </div>
+            <p className="mt-3 font-medium text-slate-700">კატალოგი ჯერ ცარიელია</p>
+            <p className="mt-1 text-sm">პროდუქტები მალე დაემატება.</p>
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="mt-16 text-center text-slate-500">
+            <p className="font-medium text-slate-700">ვერაფერი მოიძებნა</p>
+            <p className="mt-1 text-sm">სცადე სხვა სიტყვა ან აირჩიე „ყველა“.</p>
+          </div>
         ) : (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((item) => (

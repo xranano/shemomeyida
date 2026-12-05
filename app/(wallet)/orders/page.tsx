@@ -1,4 +1,6 @@
+import { EmptyState, ErrorBanner } from "@/components/notice";
 import { formatGel } from "@/lib/money";
+import { shopName } from "@/lib/shop/shops";
 import { orderAction, type Move } from "./actions";
 import { DEMO_USER_ID, listOrders, type OrderRow } from "./data";
 
@@ -12,9 +14,15 @@ const STATUS: Record<OrderRow["status"], { label: string; className: string }> =
   done: { label: "შესრულებული", className: "bg-blue-100 text-blue-800" },
 };
 
-const ERRORS: Record<string, string> = {
-  stale: "შეკვეთის სტატუსი უკვე შეიცვალა. გვერდი განახლდა, სცადე თავიდან.",
-  db: "ვერ შევინახეთ ცვლილება. სცადე თავიდან.",
+const ERRORS: Record<string, { title: string; text: string }> = {
+  stale: {
+    title: "შეკვეთა უკვე შეიცვალა",
+    text: "სანამ ღილაკს დააჭერდი, შეკვეთის სტატუსი სხვაგან შეიცვალა. ქვემოთ ახლანდელი მდგომარეობაა — სცადე თავიდან.",
+  },
+  db: {
+    title: "ცვლილება ვერ შევინახეთ",
+    text: "კავშირი ვერ დამყარდა. შეკვეთა უცვლელია — სცადე თავიდან რამდენიმე წამში.",
+  },
 };
 
 const BUTTONS: Record<OrderRow["status"], { move: Move; label: string; primary?: boolean }[]> = {
@@ -40,7 +48,7 @@ function OrderCard({ order }: { order: OrderRow }) {
   const shops = order.mandates?.allowed_shops ?? [];
   const pending = order.status === "pending_confirmation";
   return (
-    <li className={`rounded-lg border p-4 ${pending ? "border-amber-300 bg-amber-50" : "bg-white"}`}>
+    <li className={`rounded-lg border p-4 ${pending ? "border-amber-300 bg-amber-50" : "border-neutral-200 bg-white"}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-medium">{order.description}</p>
@@ -57,7 +65,7 @@ function OrderCard({ order }: { order: OrderRow }) {
         </div>
         <div>
           <dt className="text-neutral-500">მაღაზიები</dt>
-          <dd>{shops.length ? shops.join(", ") : "—"}</dd>
+          <dd>{shops.length ? shops.map(shopName).join(", ") : "—"}</dd>
         </div>
         <div>
           <dt className="text-neutral-500">ყიდვები</dt>
@@ -83,7 +91,7 @@ function OrderCard({ order }: { order: OrderRow }) {
                 className={
                   b.primary
                     ? "rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
-                    : "rounded-md border px-3 py-1.5 text-sm hover:bg-neutral-100"
+                    : "rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm hover:bg-neutral-100"
                 }
               >
                 {b.label}
@@ -115,15 +123,14 @@ export default async function OrdersPage({
       </p>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {ERRORS[error] ?? ERRORS.db}
-        </p>
+        <ErrorBanner title={(ERRORS[error] ?? ERRORS.db).title}>{(ERRORS[error] ?? ERRORS.db).text}</ErrorBanner>
       )}
 
       {orders.length === 0 ? (
-        <p className="mt-8 text-sm text-neutral-500">
-          შეკვეთები ჯერ არ არის. სთხოვე აგენტს: „იყიდე X, როცა ფასი Y-ზე დაბლა ჩამოვა“.
-        </p>
+        <EmptyState icon="🛒" title="შეკვეთები ჯერ არ არის">
+          სთხოვე აგენტს, მაგალითად: „იყიდე AirPods, როცა ფასი 450 ლარზე დაბლა ჩამოვა“. შეკვეთა აქ გამოჩნდება
+          დასადასტურებლად.
+        </EmptyState>
       ) : (
         <>
           {pending.length > 0 && (

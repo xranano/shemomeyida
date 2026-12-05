@@ -30,6 +30,18 @@ test("mock tokens pass through unchanged", () => {
   assert.equal(decryptToken("mock-token-user-demo", key), "mock-token-user-demo");
 });
 
+test("mock tokens need no CARD_TOKEN_KEY", () => {
+  const saved = process.env.CARD_TOKEN_KEY;
+  delete process.env.CARD_TOKEN_KEY;
+  try {
+    assert.equal(encryptToken("mock-token-user-demo"), "mock-token-user-demo");
+    assert.equal(decryptToken("mock-token-user-demo"), "mock-token-user-demo");
+    assert.throws(() => encryptToken(token), /CARD_TOKEN_KEY/);
+  } finally {
+    if (saved !== undefined) process.env.CARD_TOKEN_KEY = saved;
+  }
+});
+
 test("unknown formats are rejected", () => {
   assert.throws(() => decryptToken(token, key));
 });
