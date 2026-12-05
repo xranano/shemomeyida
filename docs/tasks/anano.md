@@ -37,6 +37,9 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 - [ ] **A5 · Wallet: sign-in and setup screen** · Needs: S1 ✅, U3
   Sign-in; "save card" button that starts the provider flow (U2); mandate form (monthly limit, allowed shops, expiry) with a sign button.
   Stub until then: mock adapter that marks a fake card as saved.
+  - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
+  - [ ] Sign-in (Ilo).
+  - [ ] Mandate form: waits for U3.
   **Done when:** a new user can save a card and sign a mandate.
 
 - [x] **A6 · Wallet: standing orders screen** · Needs: U3
