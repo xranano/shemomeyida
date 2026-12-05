@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AuthCard, AuthForm } from "@/components/auth-form";
+import { AuthForm, AuthShell } from "@/components/auth-form";
 import { getSessionUser } from "@/lib/auth";
 import { resetPasswordAction } from "@/lib/auth/actions";
 
@@ -11,8 +11,7 @@ export default async function ResetPasswordPage() {
   if (!user) redirect("/forgot-password?error=link_invalid");
 
   return (
-    <AuthCard title="ახალი პაროლი">
-      <p className="m-0 text-[15px] text-body">{user.email}</p>
+    <AuthShell title="ახალი პაროლი" subtitle={`ანგარიში: ${user.email}`}>
       <AuthForm
         action={resetPasswordAction}
         submitLabel="პაროლის შენახვა"
@@ -22,10 +21,10 @@ export default async function ResetPasswordPage() {
             label: "ახალი პაროლი",
             type: "password",
             autoComplete: "new-password",
-            hint: "მინიმუმ 8 სიმბოლო.",
+            placeholder: "მინიმუმ 8 სიმბოლო",
           },
         ]}
       />
-    </AuthCard>
+    </AuthShell>
   );
 }

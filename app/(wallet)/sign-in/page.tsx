@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AuthCard, AuthForm, AuthNotice } from "@/components/auth-form";
+import { AuthDivider, AuthForm, AuthNotice, AuthShell } from "@/components/auth-form";
 import { getSessionUser } from "@/lib/auth";
 import { signInAction } from "@/lib/auth/actions";
 
@@ -23,27 +23,26 @@ export default async function SignInPage({
   const notice = confirmed ? NOTICES.confirmed : error ? NOTICES[error] : undefined;
 
   return (
-    <AuthCard title="შესვლა">
+    <AuthShell title="კეთილი იყოს შენი დაბრუნება" subtitle="შედი საფულეში, რომ ნახო აგენტის ყიდვები და ბრძანებები.">
       {notice && <AuthNotice tone={notice.tone}>{notice.text}</AuthNotice>}
       <AuthForm
         action={signInAction}
         submitLabel="შესვლა"
         fields={[
-          { name: "email", label: "ელფოსტა", type: "email", autoComplete: "email" },
-          { name: "password", label: "პაროლი", type: "password", autoComplete: "current-password" },
+          { name: "email", label: "ელფოსტა", type: "email", autoComplete: "email", placeholder: "name@example.com" },
+          { name: "password", label: "პაროლი", type: "password", autoComplete: "current-password", placeholder: "••••••••" },
         ]}
       />
-      <div className="flex flex-wrap justify-between gap-3 text-sm">
-        <Link href="/forgot-password" className="text-violet-ink">
-          დაგავიწყდა პაროლი?
+      <Link href="/forgot-password" className="-mt-2 self-end text-sm text-violet-ink no-underline hover:underline">
+        დაგავიწყდა პაროლი?
+      </Link>
+      <AuthDivider />
+      <p className="m-0 text-center text-[15px] text-muted">
+        ანგარიში არ გაქვს?{" "}
+        <Link href="/sign-up" className="font-semibold text-violet-ink no-underline hover:underline">
+          შექმენი ახლა
         </Link>
-        <span className="text-muted">
-          ანგარიში არ გაქვს?{" "}
-          <Link href="/sign-up" className="font-semibold text-violet-ink">
-            რეგისტრაცია
-          </Link>
-        </span>
-      </div>
-    </AuthCard>
+      </p>
+    </AuthShell>
   );
 }

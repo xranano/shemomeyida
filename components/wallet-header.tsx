@@ -37,13 +37,14 @@ export function WalletHeader({ email, maskedCard }: { email: string | null; mask
   const path = usePathname();
   return (
     <header className="border-b border-line bg-white">
-      <div className="mx-auto flex min-h-12 max-w-[1240px] flex-wrap items-center gap-x-10 gap-y-4 px-8 py-3.5">
+      <div className="mx-auto flex min-h-12 max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-3.5 md:gap-x-10 md:px-8">
         <Link href="/" aria-label="შემომეყიდა — მთავარი" className="flex items-center no-underline">
-          <Wordmark />
+          <Wordmark className="text-[28px] md:text-[34px]" />
         </Link>
-        <nav aria-label="მთავარი მენიუ" className="flex flex-1 flex-wrap gap-x-2 gap-y-1 text-base">
-          {/* Signed out: no menu, every page would only send you to sign-in. */}
-          {email && NAV.map((item) => {
+        {/* Signed out: no menu, every page would only send you to sign-in. */}
+        {email && (
+          <nav aria-label="მთავარი მენიუ" className="flex flex-1 flex-wrap gap-x-2 gap-y-1 text-base">
+            {NAV.map((item) => {
             const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
             return (
               <Link
@@ -57,9 +58,10 @@ export function WalletHeader({ email, maskedCard }: { email: string | null; mask
                 {item.label}
               </Link>
             );
-          })}
-        </nav>
-        <div className="flex items-center gap-3">
+            })}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-3">
           {maskedCard && (
             <Link
               href="/setup"
@@ -82,11 +84,12 @@ export function WalletHeader({ email, maskedCard }: { email: string | null; mask
               {initials(email)}
             </Link>
           ) : (
+            // On the sign-in page, offer sign-up instead, and the other way round.
             <Link
-              href="/sign-in"
-              className="rounded-[10px] px-3.5 py-3 text-base font-semibold text-violet-ink no-underline hover:bg-surface"
+              href={path.startsWith("/sign-in") ? "/sign-up" : "/sign-in"}
+              className="press rounded-[10px] px-3.5 py-3 text-base font-semibold text-violet-ink no-underline hover:bg-surface"
             >
-              შესვლა
+              {path.startsWith("/sign-in") ? "რეგისტრაცია" : "შესვლა"}
             </Link>
           )}
         </div>
