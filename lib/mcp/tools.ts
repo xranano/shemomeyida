@@ -107,7 +107,7 @@ export function registerTools(server: McpServer): void {
       } catch (err) {
         if (err instanceof ShopUnavailableError) {
           console.error("[mcp] search_products:", err.message);
-          return failure("მაღაზია ახლა მიუწვდომელია, სცადე თავიდან.", "The shop is unavailable right now, try again.");
+          return failure("მაღაზია დროებით მიუწვდომელია. სცადე მოგვიანებით.", "The shop is unavailable right now, try again.");
         }
         throw err;
       }
@@ -123,7 +123,7 @@ export function registerTools(server: McpServer): void {
         "pass the shop_id, product_id and total from that search. The gateway decides: `approved` → confirm " +
         "with `charged_total_gel` (or the searched `total_gel`); `needs_approval` → the user must approve " +
         "by email; `denied` → explain with `message_ka`. Never retry or work around a denial. " +
-        "ყიდვა ახლავე, მანდატის ფარგლებში. უარყოფა აუხსენი `message_ka`-ით და თავიდან არ ცადო.",
+        "შესყიდვა ახლავე, შესყიდვების წესების ფარგლებში. უარყოფის მიზეზი აუხსენი `message_ka`-ით და ხელახლა არ სცადო.",
       inputSchema: {
         shop_id: z.enum(SHOP_IDS).describe("shop_id from search_products"),
         product_id: z.string().trim().min(1).max(100).describe("product_id from search_products"),
@@ -158,7 +158,7 @@ export function registerTools(server: McpServer): void {
         });
       } catch (err) {
         console.error("[mcp] buy_now:", err instanceof Error ? err.message : err);
-        return failure("ყიდვა ვერ მოხერხდა, სცადე თავიდან.", "The purchase could not be processed, try again.");
+        return failure("შესყიდვა ვერ დასრულდა. შეამოწმე გადახდის სტატუსი, სანამ ხელახლა სცდი.", "The purchase could not be processed, try again.");
       }
     },
   );

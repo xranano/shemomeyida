@@ -12,18 +12,18 @@ import { listOrders, type OrderRow } from "./orders/data";
 export const dynamic = "force-dynamic";
 
 const REASON_LABEL: Record<ReasonCode, string> = {
-  over_limit: "ზღვარს გადასცდა",
-  wrong_product: "სხვა პროდუქტი",
-  shop_not_allowed: "მაღაზია არ არის დაშვებული",
-  flagged_content: "საეჭვო ტექსტი",
-  order_not_confirmed: "ბრძანება არ არის დადასტურებული",
-  order_expired: "ბრძანებას ვადა გაუვიდა",
+  over_limit: "ხარჯვის ლიმიტი გადაჭარბებულია",
+  wrong_product: "პროდუქტი არ შეესაბამება დავალებას",
+  shop_not_allowed: "მაღაზია არ არის ნებადართული",
+  flagged_content: "საეჭვო შეთავაზება",
+  order_not_confirmed: "დავალება არ არის დადასტურებული",
+  order_expired: "დავალების ვადა ამოიწურა",
   out_of_stock: "მარაგში არ არის",
   payment_failed: "გადახდა ვერ მოხერხდა",
 };
 
 const APPROVAL_LABEL: Record<NonNullable<ActivityItem["approvalStatus"]>, string> = {
-  pending: "საჭიროებს თანხმობას",
+  pending: "საჭიროა შენი თანხმობა",
   approved: "შენ დაადასტურე",
   rejected: "შენ უარყავი",
   expired: "თანხმობის ვადა გავიდა",
@@ -70,7 +70,7 @@ function status(item: ActivityItem): { tone: Tone; label: string } {
 
 function FeedItem({ item }: { item: ActivityItem }) {
   const s = status(item);
-  const meta = [when(item.createdAt), item.source === "standing_order" ? "მუდმივი ბრძანებით" : "ჩატიდან"].join(" · ");
+  const meta = [when(item.createdAt), item.source === "standing_order" ? "შესყიდვის დავალებით" : "ჩატიდან"].join(" · ");
   const title = `${item.productName} · ${shopName(item.shopId)}`;
   const awaiting = item.decision === "needs_approval" && (item.approvalStatus ?? "pending") === "pending";
 
@@ -93,7 +93,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
           </div>
           {item.messageKa && <p className="m-0 text-[15px] leading-[1.55] text-body">{item.messageKa}</p>}
           <p className="m-0 pt-1 text-sm font-semibold text-violet-ink">
-            დადასტურების ბმული ელფოსტით გამოგიგზავნეთ. გადაწყვეტილება შენზეა.
+            დადასტურების ბმული ელფოსტაზე გამოგიგზავნეთ. გადაწყვეტილება შენს ხელშია.
           </p>
         </div>
       </article>
@@ -127,11 +127,11 @@ function FeedItem({ item }: { item: ActivityItem }) {
 }
 
 const ORDER_STATUS: Record<OrderRow["status"], { tone: Tone; label: string }> = {
-  pending_confirmation: { tone: "violet", label: "ელოდება დადასტურებას" },
+  pending_confirmation: { tone: "violet", label: "დადასტურების მოლოდინში" },
   active: { tone: "sky", label: "აქტიური" },
-  paused: { tone: "neutral", label: "პაუზაზე" },
+  paused: { tone: "neutral", label: "შეჩერებული" },
   cancelled: { tone: "neutral", label: "გაუქმებული" },
-  done: { tone: "sky", label: "შესრულდა" },
+  done: { tone: "sky", label: "შესრულებული" },
 };
 
 function Check({ tone = "sky" }: { tone?: "sky" | "violet" }) {
@@ -190,16 +190,16 @@ export default async function ActivityPage() {
         <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-10 px-8 pb-16 pt-14">
           <div className="flex max-w-[680px] flex-[1_1_520px] flex-col gap-[18px]">
             <p className={`m-0 text-[15px] font-semibold ${mandate ? "text-violet" : "text-orange-ink"}`}>
-              {mandate ? "მანდატი აქტიურია" : mandateFailed ? "მანდატი ვერ ჩაიტვირთა" : "მანდატი არ გაქვს"}
+              {mandate ? "შესყიდვების წესები აქტიურია" : mandateFailed ? "მანდატი ვერ ჩაიტვირთა" : "შესყიდვების წესები ჯერ არ გაგიაქტიურებია"}
             </p>
             <h1 className="m-0 text-[40px] font-bold leading-[1.2]">
-              აგენტი ყიდულობს.
+              შენ ადგენ წესებს.
               <br />
-              წესებს შენ წერ.
+              აგენტი შენ ნაცვლად ყიდულობს.
             </h1>
             <p className="m-0 max-w-[560px] text-lg leading-[1.6] text-body">
-              ყოველი შესყიდვა ერთ კარიბჭეზე გადის: ფასს მაღაზიის კატალოგში ვამოწმებთ და არა აგენტის სიტყვით. ბარათის
-              მონაცემები აგენტამდე არასდროს მიდის.
+              უთხარი აგენტს, რისი შეძენა გსურს და რა პირობებით. თითოეული შესყიდვის წინ ვამოწმებთ, შეესაბამება თუ არა ის შენ მიერ განსაზღვრულ წესებსა და ბიუჯეტს. შენი ბარათის
+              მონაცემები აგენტისთვის მიუწვდომელია.
             </p>
           </div>
 
@@ -209,12 +209,12 @@ export default async function ActivityPage() {
                 <span className="text-[15px] text-night-text">{month} ბიუჯეტი</span>
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-soft">
                   <Dot className="bg-sky" />
-                  ხელმოწერილი
+                  აქტიურია
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <span className="text-[44px] font-bold tracking-[-0.02em] tabular-nums">{formatGel(budget.remaining)}</span>
-                <span className="text-base text-faint">დარჩა {gelPlain(budget.monthly_limit)}-დან</span>
+                <span className="text-base text-faint">თვიური ლიმიტი: {gelPlain(budget.monthly_limit)}</span>
               </div>
               <div
                 role="img"
@@ -225,11 +225,11 @@ export default async function ActivityPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="flex flex-col gap-1">
-                  <span className="text-faint">დახარჯული</span>
+                  <span className="text-faint">დახარჯულია</span>
                   <span className="font-semibold tabular-nums">{formatGel(budget.spent_this_month)}</span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-faint">მოქმედებს</span>
+                  <span className="text-faint">მოქმედების ვადა</span>
                   <span className="font-semibold">{dateDots(mandate.expires_at)}-მდე</span>
                 </div>
               </div>
@@ -242,13 +242,13 @@ export default async function ActivityPage() {
             </div>
           ) : (
             <div className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-7 text-white">
-              <span className="text-[15px] text-night-text">ბიუჯეტი</span>
-              <p className="m-0 text-lg leading-[1.5]">ხელი მოაწერე მანდატს, რომ აგენტმა შენ მიერ დაშვებულ ფარგლებში იყიდოს.</p>
+              <span className="text-[15px] text-night-text">შენი ბიუჯეტი</span>
+              <p className="m-0 text-lg leading-[1.5]">განსაზღვრე ბიუჯეტი და შესყიდვების წესები, რომ აგენტმა შენ ნაცვლად შეძლოს სასურველი პროდუქტების შეძენა.</p>
               <Link
                 href="/setup"
                 className="press inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
               >
-                მანდატის ხელმოწერა
+                შესყიდვების წესების განსაზღვრა
               </Link>
             </div>
           )}
@@ -259,21 +259,21 @@ export default async function ActivityPage() {
         <section aria-labelledby="feed-h" className="flex min-w-0 flex-[999_1_560px] flex-col">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="feed-h" className="m-0 text-[26px] font-bold">
-              აქტივობა
+              აქტივობის ისტორია
             </h2>
             <span className="inline-flex items-center gap-2 text-sm text-muted">
               <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-sky" />
-              ცოცხლად · ახლდება ავტომატურად
+              ახლდება ავტომატურად
             </span>
           </div>
 
           {failed ? (
             <p role="alert" className="m-0 rounded-2xl border-[1.5px] border-orange bg-white px-6 py-5 text-[15px] text-orange-ink">
-              აქტივობის ჩატვირთვა ვერ მოხერხდა. ვცდით ხელახლა…
+              აქტივობის ისტორია ვერ ჩაიტვირთა. ხელახლა ვცდილობთ…
             </p>
           ) : items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-field px-6 py-12 text-center text-[15px] text-muted">
-              ჯერ არაფერი მომხდარა. როცა აგენტი რამეს იყიდის, აქ გამოჩნდება.
+              აქ გამოჩნდება აგენტის მიერ განხორციელებული შესყიდვები, შეჩერებული ოპერაციები და დადასტურების მოთხოვნები.
               {!mandate && !mandateFailed && (
                 <>
                   <br />
@@ -290,10 +290,10 @@ export default async function ActivityPage() {
           <section aria-labelledby="ord-h" className="flex flex-col gap-4 rounded-[18px] border border-line bg-white p-6">
             <div className="flex items-center justify-between">
               <h2 id="ord-h" className="m-0 text-lg font-bold">
-                მუდმივი ბრძანებები
+                შესყიდვის დავალებები
               </h2>
               <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
-                ყველა →
+                ყველას ნახვა →
               </Link>
             </div>
             {ordersFailed ? (
@@ -301,7 +301,7 @@ export default async function ActivityPage() {
                 ბრძანებები ვერ ჩაიტვირთა. ვცდით ხელახლა…
               </p>
             ) : liveOrders.length === 0 ? (
-              <p className="m-0 border-t border-line-soft pt-3.5 text-sm text-muted">აქტიური ბრძანება ჯერ არ გაქვს.</p>
+              <p className="m-0 border-t border-line-soft pt-3.5 text-sm text-muted">აქტიური დავალებები ჯერ არ გაქვს. უთხარი აგენტს, რისი შეძენა გსურს და რა პირობებით.</p>
             ) : (
               liveOrders.map((o) => (
                 <div key={o.id} className="flex flex-col gap-1.5 border-t border-line-soft pt-3.5">
@@ -325,17 +325,17 @@ export default async function ActivityPage() {
 
           <section aria-labelledby="sec-h" className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-white p-6">
             <h2 id="sec-h" className="m-0 text-lg font-bold">
-              დაცვა
+              უსაფრთხოება
             </h2>
             {auditCount !== null && (
               <div className="flex items-center gap-3">
                 <Check />
-                <span className="text-[15px] text-body">აუდიტის ჟურნალი · {auditCount} ჩანაწერი</span>
+                <span className="text-[15px] text-body">მოქმედებების ისტორია · {auditCount} ჩანაწერი</span>
               </div>
             )}
             <div className="flex items-center gap-3">
               <Check />
-              <span className="text-[15px] text-body">დღეს დაბლოკილია {blockedToday} საეჭვო ლისტინგი</span>
+              <span className="text-[15px] text-body">დღეს დაბლოკილია {blockedToday} საეჭვო შეთავაზება</span>
             </div>
             {account && (
               <div className="flex items-center gap-3">
