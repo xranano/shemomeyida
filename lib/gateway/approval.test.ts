@@ -99,3 +99,19 @@ test("approving a standing-order purchase uses up one of the order's slots", asy
   await resolveApproval(purchaseId, "approve", deps);
   assert.equal(await deps.orderSlots.claim("order-1"), false, "the only slot is taken");
 });
+
+test("if the purchase that needs approval couldn't be recorded, no orphan approval is stored", async () => {
+  const { deps, approvals } = fakes({ worldData: overOrderLimit });
+  deps.purchases.insert = async () => {
+    throw new Error("constraint violation");
+  };
+  deps.approvals.create = async () => {
+    throw new Error("approvals.purchase_id must point at a purchase");
+  };
+
+  const result = await processPurchase(orderRequest(), deps);
+
+  assert.equal(result.decision, "needs_approval");
+  assert.equal(result.purchase_id, null, "there is no purchase row to point at");
+  assert.equal(approvals.size, 0);
+});
