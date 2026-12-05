@@ -1,0 +1,135 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createFlittAdapter, type FlittDeps } from "./flitt";
+import { CallbackError } from "./errors";
+import { sign } from "./flitt-signature";
+
+const SECRET = "test";
+const TOKEN = "fake-rectoken-for-tests-0000000000000000000000";
+const config = () => ({ merchantId: "1549901", secretKey: SECRET, appUrl: "https://app.example.com" });
+
+function fakeFetch(response: Record<string, unknown>, seen: Record<string, unknown>[] = []): FlittDeps["fetch"] {
+  return async (_url, init) => {
+    seen.push(JSON.parse(String(init?.body)).request);
+    return new Response(JSON.stringify({ response }), { status: 200 });
+  };
+}
+
+function signedPayload(fields: Record<string, unknown>) {
+  return { ...fields, signature: sign(fields, SECRET) };
+}
+
+test("startCardSave sends a signed card-save request and returns the checkout url", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const adapter = createFlittAdapter({
+    config,
+    fetch: fakeFetch({ response_status: "success", checkout_url: "https://pay.flitt.com/merchants/x" }, seen),
+  });
+  assert.deepEqual(await adapter.startCardSave("user-demo"), {
+    redirectUrl: "https://pay.flitt.com/merchants/x",
+  });
+  const request = seen[0];
+  assert.equal(request.required_rectoken, "Y");
+  assert.equal(request.verification, "Y");
+  assert.equal(request.amount, 100);
+  assert.equal(request.merchant_data, JSON.stringify({ userId: "user-demo" }));
+  assert.equal(request.server_callback_url, "https://app.example.com/api/payments/callback");
+  assert.equal(request.signature, sign(request, SECRET));
+});
+
+test("startCardSave throws on a failure response", async () => {
+  const adapter = createFlittAdapter({
+    config,
+    fetch: fakeFetch({ response_status: "failure", error_message: "Merchant not found", error_code: 1016 }),
+  });
+  await assert.rejects(adapter.startCardSave("user-demo"), /Merchant not found/);
+});
+
+const goodCallback = {
+  order_id: "save_user-demo_1",
+  order_status: "approved",
+  rectoken: TOKEN,
+  masked_card: "444455XXXXXX6666",
+  merchant_data: JSON.stringify({ userId: "user-demo" }),
+  merchant_id: 1549901,
+  amount: "100",
+};
+
+test("handleCallback returns the user and token for a signed approved save", async () => {
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch({}) });
+  assert.deepEqual(await adapter.handleCallback(signedPayload(goodCallback)), {
+    userId: "user-demo",
+    cardToken: TOKEN,
+    maskedCard: "444455XXXXXX6666",
+  });
+});
+
+test("handleCallback accepts a verified save that was already reversed", async () => {
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch({}) });
+  const reversed = { ...goodCallback, order_status: "reversed", verification_status: "verified" };
+  assert.equal((await adapter.handleCallback(signedPayload(reversed))).cardToken, TOKEN);
+});
+
+async function rejectsWith(payload: unknown, code: string) {
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch({}) });
+  await assert.rejects(adapter.handleCallback(payload), (e) => e instanceof CallbackError && e.code === code);
+}
+
+test("handleCallback rejects a bad or missing signature", async () => {
+  await rejectsWith({ ...signedPayload(goodCallback), rectoken: "attacker-token" }, "bad_signature");
+  await rejectsWith(goodCallback, "bad_signature");
+  await rejectsWith("not an object", "bad_payload");
+});
+
+test("handleCallback refuses declined saves and saves without a token", async () => {
+  await rejectsWith(signedPayload({ ...goodCallback, order_status: "declined" }), "not_approved");
+  await rejectsWith(signedPayload({ ...goodCallback, order_status: "reversed" }), "not_approved");
+  const { rectoken: _omit, ...noToken } = goodCallback;
+  void _omit;
+  await rejectsWith(signedPayload(noToken), "not_approved");
+});
+
+test("handleCallback rejects merchant_data without a user", async () => {
+  await rejectsWith(signedPayload({ ...goodCallback, merchant_data: "{}" }), "bad_payload");
+  await rejectsWith(signedPayload({ ...goodCallback, merchant_data: "not json" }), "bad_payload");
+});
+
+test("charge sends a signed recurring request keyed by purchaseId", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const approved = signedPayload({ order_id: "p1", order_status: "approved", response_status: "success", payment_id: 805 });
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch(approved, seen) });
+  assert.deepEqual(await adapter.charge(TOKEN, 43900, "p1"), { ok: true, providerPaymentId: "805" });
+  assert.equal(seen[0].order_id, "p1");
+  assert.equal(seen[0].amount, 43900);
+  assert.equal(seen[0].rectoken, TOKEN);
+  assert.equal(seen[0].signature, sign(seen[0], SECRET));
+});
+
+test("charge returns ok:false for a decline, without the token in the error", async () => {
+  const adapter = createFlittAdapter({
+    config,
+    fetch: fakeFetch({ response_status: "failure", error_message: `Invalid signature: ****|100|GEL|${TOKEN}` }),
+  });
+  const result = await adapter.charge(TOKEN, 100, "p2");
+  assert.equal(result.ok, false);
+  assert.ok(!result.error?.includes(TOKEN));
+});
+
+test("charge refuses an approved response with a forged signature", async () => {
+  const forged = { order_id: "p3", order_status: "approved", payment_id: 1, signature: "0".repeat(40) };
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch(forged) });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p3"), { ok: false, error: "bad_response_signature" });
+});
+
+test("charge returns ok:false when the provider times out", async () => {
+  const timeout: FlittDeps["fetch"] = async () => {
+    throw new DOMException("timed out", "TimeoutError");
+  };
+  const adapter = createFlittAdapter({ config, fetch: timeout });
+  assert.deepEqual(await adapter.charge(TOKEN, 100, "p4"), { ok: false, error: "provider_timeout" });
+});
+
+test("charge throws for a non-integer amount", async () => {
+  const adapter = createFlittAdapter({ config, fetch: fakeFetch({}) });
+  await assert.rejects(adapter.charge(TOKEN, 4.5, "p5"));
+});
