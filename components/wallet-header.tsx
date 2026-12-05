@@ -28,32 +28,40 @@ export function Wordmark({ className = "text-[34px]" }: { className?: string }) 
   );
 }
 
-export function WalletHeader({ maskedCard }: { maskedCard: string | null }) {
+/** "nino.k@example.com" → "NI": two letters for the profile button. */
+function initials(email: string): string {
+  return email.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase();
+}
+
+export function WalletHeader({ email, maskedCard }: { email: string | null; maskedCard: string | null }) {
   const path = usePathname();
   return (
     <header className="border-b border-line bg-white">
-      <div className="mx-auto flex min-h-12 max-w-[1240px] flex-wrap items-center gap-x-10 gap-y-4 px-8 py-3.5">
+      <div className="mx-auto flex min-h-12 max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-3.5 md:gap-x-10 md:px-8">
         <Link href="/" aria-label="შემომეყიდა — მთავარი" className="flex items-center no-underline">
-          <Wordmark />
+          <Wordmark className="text-[28px] md:text-[34px]" />
         </Link>
-        <nav aria-label="მთავარი მენიუ" className="flex flex-1 flex-wrap gap-x-2 gap-y-1 text-base">
-          {NAV.map((item) => {
+        {/* Signed out: no menu, every page would only send you to sign-in. */}
+        {email && (
+          <nav aria-label="მთავარი მენიუ" className="flex flex-1 flex-wrap gap-x-2 gap-y-1 text-base">
+            {NAV.map((item) => {
             const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-[10px] px-3.5 py-3 no-underline ${
+                className={`press rounded-[10px] px-3.5 py-3 no-underline ${
                   active ? "bg-violet-soft font-semibold text-violet-ink" : "text-body hover:bg-surface"
                 }`}
               >
                 {item.label}
               </Link>
             );
-          })}
-        </nav>
-        <div className="flex items-center gap-3">
+            })}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-3">
           {maskedCard && (
             <Link
               href="/setup"
@@ -66,13 +74,24 @@ export function WalletHeader({ maskedCard }: { maskedCard: string | null }) {
               {lastFour(maskedCard)}
             </Link>
           )}
-          <button
-            type="button"
-            aria-label="პროფილი: ანანო"
-            className="h-11 w-11 cursor-pointer rounded-full border-0 bg-night text-[15px] font-bold text-lilac"
-          >
-            ან
-          </button>
+          {email ? (
+            <Link
+              href="/profile"
+              aria-label={`პროფილი: ${email}`}
+              aria-current={path.startsWith("/profile") ? "page" : undefined}
+              className="press inline-flex h-11 w-11 items-center justify-center rounded-full bg-night text-[15px] font-bold text-lilac no-underline"
+            >
+              {initials(email)}
+            </Link>
+          ) : (
+            // On the sign-in page, offer sign-up instead, and the other way round.
+            <Link
+              href={path.startsWith("/sign-in") ? "/sign-up" : "/sign-in"}
+              className="press rounded-[10px] px-3.5 py-3 text-base font-semibold text-violet-ink no-underline hover:bg-surface"
+            >
+              {path.startsWith("/sign-in") ? "რეგისტრაცია" : "შესვლა"}
+            </Link>
+          )}
         </div>
       </div>
     </header>

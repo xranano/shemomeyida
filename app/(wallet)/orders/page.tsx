@@ -5,7 +5,8 @@ import { formatGel } from "@/lib/money";
 import { shopName } from "@/lib/shop/shops";
 import { getMandateBudget } from "@/lib/wallet/mandates";
 import { orderAction, type Move } from "./actions";
-import { DEMO_USER_ID, listOrders, type OrderRow } from "./data";
+import { requirePageUser } from "@/lib/auth";
+import { listOrders, type OrderRow } from "./data";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ function MoveButton({
     <form action={orderAction} className="inline">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="move" value={move} />
-      <button type="submit" className={`cursor-pointer font-semibold ${className}`}>
+      <button type="submit" className={`press cursor-pointer font-semibold ${className}`}>
         {children}
       </button>
     </form>
@@ -117,7 +118,7 @@ function PendingOrder({ order }: { order: OrderRow }) {
             </MoveButton>
             <MoveButton
               id={order.id}
-              move="reject"
+              move="cancel"
               className="min-h-12 rounded-xl border-[1.5px] border-night-line bg-transparent px-6 text-base text-white hover:bg-night-2"
             >
               უარყოფა
@@ -132,10 +133,10 @@ function PendingOrder({ order }: { order: OrderRow }) {
 const CELL = "border-b border-line-soft px-4 py-[18px]";
 
 function OrderActions({ order }: { order: OrderRow }) {
-  const cancel = (move: Move) => (
+  const cancel = (
     <MoveButton
       id={order.id}
-      move={move}
+      move="cancel"
       className="min-h-11 border-0 bg-transparent px-3 text-sm text-orange-ink hover:underline"
     >
       გაუქმება
@@ -151,7 +152,7 @@ function OrderActions({ order }: { order: OrderRow }) {
         >
           პაუზა
         </MoveButton>{" "}
-        {cancel("cancelActive")}
+        {cancel}
       </>
     );
   }
@@ -165,13 +166,13 @@ function OrderActions({ order }: { order: OrderRow }) {
         >
           განახლება
         </MoveButton>{" "}
-        {cancel("cancelPaused")}
+        {cancel}
       </>
     );
   }
   if (order.status === "done") {
     return (
-      <Link href="/" className="inline-block py-3 text-sm font-semibold text-violet no-underline hover:text-violet-hover">
+      <Link href="/" className="inline-block py-3 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
         აქტივობაში →
       </Link>
     );
@@ -184,11 +185,11 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ error?: string; status?: string }>;
 }) {
+  const { userId } = await requirePageUser();
   const { error, status: statusParam } = await searchParams;
-  // TODO(U3): use the signed-in user instead of the demo user.
   const [orders, budget] = await Promise.all([
-    listOrders(DEMO_USER_ID),
-    getMandateBudget(DEMO_USER_ID).catch(() => null),
+    listOrders(userId),
+    getMandateBudget(userId).catch(() => null),
   ]);
   const pending = orders.filter((o) => o.status === "pending_confirmation");
   const rest = orders.filter((o) => o.status !== "pending_confirmation");
@@ -250,7 +251,7 @@ export default async function OrdersPage({
                         key={f.key}
                         href={f.key === "all" ? "/orders" : `/orders?status=${f.key}`}
                         aria-current={on ? "true" : undefined}
-                        className={`inline-flex min-h-10 items-center rounded-[9px] px-3.5 text-sm no-underline ${
+                        className={`press inline-flex min-h-10 items-center rounded-[9px] px-3.5 text-sm no-underline ${
                           on ? "bg-white font-semibold text-ink" : "text-body hover:bg-white/60"
                         }`}
                       >

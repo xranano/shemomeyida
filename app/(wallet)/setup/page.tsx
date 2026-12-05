@@ -1,6 +1,7 @@
-import { SHOPS } from "@/lib/shop/shops";
-import { getActiveMandate } from "@/lib/wallet/mandates";
-import { DEMO_USER_ID } from "../orders/data";
+import { formatGel } from "@/lib/money";
+import { SHOPS, shopName } from "@/lib/shop/shops";
+import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
+import { requirePageUser } from "@/lib/auth";
 import { signMandateAction, startCardSaveAction } from "./actions";
 import { getSavedCard } from "./data";
 
@@ -48,6 +49,43 @@ function defaultExpiry(): string {
   return dayKey.format(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 0)));
 }
 
+function dateDots(iso: string): string {
+  const [y, m, d] = dayKey.format(new Date(iso)).split("-");
+  return `${d}.${m}.${y}`;
+}
+
+function MandateSummary({
+  mandate,
+  budget,
+}: {
+  mandate: NonNullable<Awaited<ReturnType<typeof getActiveMandate>>>;
+  budget: Awaited<ReturnType<typeof getMandateBudget>>;
+}) {
+  const facts: [string, string][] = [
+    ["თვიური ლიმიტი", formatGel(mandate.monthly_limit)],
+    [
+      "დარჩენილი ამ თვეში",
+      budget ? `${formatGel(budget.remaining)} (დახარჯული ${formatGel(budget.spent_this_month)})` : "—",
+    ],
+    ["მაღაზიები", mandate.allowed_shops.map(shopName).join(", ")],
+    ["მოქმედებს", `${dateDots(mandate.expires_at)}-მდე`],
+  ];
+  return (
+    <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
+      <span className="text-[13px] font-semibold text-sky-ink">მოქმედი მანდატი</span>
+      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-1">
+            <dt className="text-[13px] text-muted">{label}</dt>
+            <dd className="m-0 font-semibold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 text-sm text-body">ახალი მანდატის ხელმოწერა ამას გააუქმებს, ხოლო მის აქტიურ ბრძანებებს პაუზაზე დააყენებს.</p>
+    </div>
+  );
+}
+
 function Notice({ notice }: { notice: { text: string; ok: boolean } }) {
   return (
     <p
@@ -90,7 +128,7 @@ function Step({ n, done, current, children }: { n: number; done: boolean; curren
   );
 }
 
-const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 focus-within:border-violet";
+const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 transition-colors duration-150 focus-within:border-violet";
 const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-lg font-semibold text-ink outline-none";
 
 export default async function SetupPage({
@@ -98,13 +136,14 @@ export default async function SetupPage({
 }: {
   searchParams: Promise<{ card?: string; mandate?: string }>;
 }) {
+  const { userId } = await requirePageUser();
   const { card: cardParam, mandate: mandateParam } = await searchParams;
   const cardNotice = cardParam ? CARD_NOTICES[cardParam] : undefined;
   const mandateNotice = mandateParam ? MANDATE_NOTICES[mandateParam] : undefined;
-  // TODO(U3): use the signed-in user instead of the demo user.
-  const [card, mandate] = await Promise.all([
-    getSavedCard(DEMO_USER_ID),
-    getActiveMandate(DEMO_USER_ID).catch(() => null),
+  const [card, mandate, budget] = await Promise.all([
+    getSavedCard(userId),
+    getActiveMandate(userId).catch(() => null),
+    getMandateBudget(userId).catch(() => null),
   ]);
 
   const limitValue = mandate ? String(mandate.monthly_limit / 100) : "1000";
@@ -158,7 +197,7 @@ export default async function SetupPage({
               <form action={startCardSaveAction}>
                 <button
                   type="submit"
-                  className="min-h-11 cursor-pointer rounded-xl border-[1.5px] border-field bg-white px-[18px] text-[15px] font-semibold text-ink hover:bg-surface"
+                  className="press min-h-11 cursor-pointer rounded-xl border-[1.5px] border-field bg-white px-[18px] text-[15px] font-semibold text-ink hover:bg-surface"
                 >
                   ბარათის შეცვლა
                 </button>
@@ -176,7 +215,7 @@ export default async function SetupPage({
               <form action={startCardSaveAction}>
                 <button
                   type="submit"
-                  className="min-h-11 cursor-pointer rounded-xl border-0 bg-violet px-[18px] text-[15px] font-semibold text-white hover:bg-violet-hover"
+                  className="press min-h-11 cursor-pointer rounded-xl border-0 bg-violet px-[18px] text-[15px] font-semibold text-white hover:bg-violet-hover"
                 >
                   ბარათის შენახვა
                 </button>
@@ -192,6 +231,8 @@ export default async function SetupPage({
           <h2 id="mandate-h" className="m-0 text-xl font-bold">
             2 · მანდატი
           </h2>
+
+          {mandate && <MandateSummary mandate={mandate} budget={budget} />}
 
           <form action={signMandateAction} className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -220,7 +261,7 @@ export default async function SetupPage({
                 {SHOPS.map((shop) => (
                   <label
                     key={shop.id}
-                    className="flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl px-3.5 text-body shadow-[inset_0_0_0_1.5px_var(--color-field)] has-[:checked]:font-semibold has-[:checked]:text-ink has-[:checked]:shadow-[inset_0_0_0_1.5px_var(--color-violet)]"
+                    className="flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl px-3.5 transition-[box-shadow,color] duration-150 text-body shadow-[inset_0_0_0_1.5px_var(--color-field)] has-[:checked]:font-semibold has-[:checked]:text-ink has-[:checked]:shadow-[inset_0_0_0_1.5px_var(--color-violet)]"
                   >
                     <input
                       type="checkbox"
@@ -254,7 +295,7 @@ export default async function SetupPage({
               <button
                 type="submit"
                 disabled={!card}
-                className="min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {mandate ? "ახალი მანდატის ხელმოწერა" : "მანდატის ხელმოწერა"}
               </button>

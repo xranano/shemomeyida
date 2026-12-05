@@ -6,7 +6,8 @@ import { formatGel } from "@/lib/money";
 import { shopName } from "@/lib/shop/shops";
 import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
 import { countAuditEntries, listActivity, type ActivityItem } from "./activity-data";
-import { DEMO_USER_ID, listOrders, type OrderRow } from "./orders/data";
+import { requirePageUser } from "@/lib/auth";
+import { listOrders, type OrderRow } from "./orders/data";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,7 @@ function gelPlain(tetri: number): string {
 
 function status(item: ActivityItem): { tone: Tone; label: string } {
   if (item.decision === "approved") return { tone: "sky", label: "შეძენილია" };
+  if (item.kind === "payment_failed") return { tone: "orange", label: "გადახდა ვერ მოხერხდა" };
   if (item.decision === "denied") {
     return { tone: "orange", label: item.reason ? `უარყოფილია · ${REASON_LABEL[item.reason]}` : "უარყოფილია" };
   }
@@ -76,7 +78,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
     return (
       <article
         id={`activity-${item.id}`}
-        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-6 py-[22px] transition-colors duration-700"
+        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-6 py-[22px] feed-enter"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -85,7 +87,9 @@ function FeedItem({ item }: { item: ActivityItem }) {
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="m-0 text-lg font-semibold">{title}</h3>
-            <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
+            {item.amount !== null && (
+              <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
+            )}
           </div>
           {item.messageKa && <p className="m-0 text-[15px] leading-[1.55] text-body">{item.messageKa}</p>}
           <p className="m-0 pt-1 text-sm font-semibold text-violet-ink">
@@ -99,7 +103,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
   return (
     <article
       id={`activity-${item.id}`}
-      className="flex items-start gap-[18px] border-b border-line-soft px-1 py-5 transition-colors duration-700"
+      className="flex items-start gap-[18px] border-b border-line-soft px-1 py-5 feed-enter"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -110,7 +114,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="m-0 text-lg font-semibold">{title}</h3>
-          {item.decision === "approved" && (
+          {item.decision === "approved" && item.amount !== null && (
             <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
           )}
         </div>
@@ -141,20 +145,18 @@ function Check({ tone = "sky" }: { tone?: "sky" | "violet" }) {
 }
 
 export default async function ActivityPage() {
-  let items: ActivityItem[] = [];
+  const { userId } = await requirePageUser();
   let failed = false;
-  try {
-    items = await listActivity(DEMO_USER_ID);
-  } catch (e) {
-    console.error(e);
-    failed = true;
-  }
-
-  // TODO(U3): use the signed-in user instead of the demo user.
-  const [mandate, budget, orders, auditCount] = await Promise.all([
-    getActiveMandate(DEMO_USER_ID).catch(() => null),
-    getMandateBudget(DEMO_USER_ID).catch(() => null),
-    listOrders(DEMO_USER_ID).catch(() => [] as OrderRow[]),
+  // All in parallel: the feed refreshes every second and must show a purchase within 2 s.
+  const [items, mandate, budget, orders, auditCount] = await Promise.all([
+    listActivity(userId).catch((e): ActivityItem[] => {
+      console.error(e);
+      failed = true;
+      return [];
+    }),
+    getActiveMandate(userId).catch(() => null),
+    getMandateBudget(userId).catch(() => null),
+    listOrders(userId).catch(() => [] as OrderRow[]),
     countAuditEntries().catch(() => null),
   ]);
 
@@ -170,8 +172,8 @@ export default async function ActivityPage() {
 
   return (
     <>
-      {/* 1.5 s, not 2 s: a refresh takes ~200 ms, so this keeps the worst case under the 2 s target. */}
-      <ActivityRefresh intervalMs={1500} />
+      {/* 1 s, not 2 s: a render takes up to ~0.6 s (U4 feed + budget + orders), so this keeps the worst case under the 2 s target. */}
+      <ActivityRefresh intervalMs={1000} />
       <NewRowHighlight ids={items.map((i) => i.id)} />
 
       <section className="relative overflow-hidden border-b border-line-soft bg-white text-ink">
@@ -229,7 +231,7 @@ export default async function ActivityPage() {
               <p className="m-0 text-lg leading-[1.5]">ხელი მოაწერე მანდატს, რომ აგენტმა შენ მიერ დაშვებულ ფარგლებში იყიდოს.</p>
               <Link
                 href="/setup"
-                className="inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
+                className="press inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
               >
                 მანდატის ხელმოწერა
               </Link>
@@ -269,7 +271,7 @@ export default async function ActivityPage() {
               <h2 id="ord-h" className="m-0 text-lg font-bold">
                 მუდმივი ბრძანებები
               </h2>
-              <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline hover:text-violet-hover">
+              <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
                 ყველა →
               </Link>
             </div>
