@@ -7,6 +7,7 @@
 // It keeps the demo user's mcp_secret_hash, auth_user_id and saved card; this script checks that it did.
 // Logs ids and counts only: never the email, the project URL in a shared place, or a card token.
 
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { formatGel } from "@/lib/money";
 import { listCards } from "@/lib/wallet/cards";
@@ -14,16 +15,35 @@ import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
 
 const DEMO_USER = "user-demo";
 const DEMO_MANDATE = "mandate-demo";
+const DEMO_LIMIT = 100_000;
 const LIMIT_MS = 10_000;
 const WIPED_TABLES = ["purchases", "standing_orders", "approvals", "shop_orders", "audit_log", "used_action_links"] as const;
+const CATALOG_COLUMNS = "id, price, delivery_fee, in_stock, visible";
 
-type DemoUser = { email: string; mcp_secret_hash: string | null; auth_user_id: string | null } | null;
+const demoUserSchema = z.object({
+  email: z.string(),
+  mcp_secret_hash: z.string().nullable(),
+  auth_user_id: z.string().nullable(),
+});
+type DemoUser = z.infer<typeof demoUserSchema>;
 
-class CheckFailed extends Error {}
+const catalogRowSchema = z.object({
+  id: z.string(),
+  price: z.number().int(),
+  delivery_fee: z.number().int(),
+  in_stock: z.boolean(),
+  visible: z.boolean(),
+});
+type CatalogRow = z.infer<typeof catalogRowSchema>;
 
-function check(condition: boolean, message: string): void {
-  if (!condition) throw new CheckFailed(message);
-  console.log(`  ok: ${message}`);
+const mandateCardSchema = z.object({ card_id: z.string() });
+
+/** Every check result, so one failure doesn't hide the others. */
+const results: { ok: boolean; message: string }[] = [];
+
+function check(ok: boolean, message: string): void {
+  results.push({ ok, message });
+  console.log(`  ${ok ? "ok" : "FAILED"}: ${message}`);
 }
 
 async function count(table: string, filter?: { column: string; value: string; not?: boolean }): Promise<number> {
@@ -35,20 +55,20 @@ async function count(table: string, filter?: { column: string; value: string; no
 }
 
 /** The demo user's row. Only compared in memory: the email and the secret hash are never printed. */
-async function readDemoUser(): Promise<DemoUser> {
+async function readDemoUser(): Promise<DemoUser | null> {
   const { data, error } = await db()
     .from("users")
     .select("email, mcp_secret_hash, auth_user_id")
     .eq("id", DEMO_USER)
     .maybeSingle();
   if (error) throw new Error(`reading ${DEMO_USER} failed (${error.code})`);
-  return data as DemoUser;
+  return data === null ? null : demoUserSchema.parse(data);
 }
 
 async function emailTakenByAnotherUser(email: string): Promise<boolean> {
   const { data, error } = await db().from("users").select("id").eq("email", email).neq("id", DEMO_USER).limit(1);
   if (error) throw new Error(`checking the demo email failed (${error.code})`);
-  return (data ?? []).length > 0;
+  return z.array(z.object({ id: z.string() })).parse(data ?? []).length > 0;
 }
 
 async function activeCardId(): Promise<string | null> {
@@ -56,55 +76,99 @@ async function activeCardId(): Promise<string | null> {
   return cards[0]?.id ?? null;
 }
 
-async function printWhatWillBeWiped(): Promise<void> {
-  const purchasesDemo = await count("purchases", { column: "user_id", value: DEMO_USER });
-  const purchasesOthers = await count("purchases", { column: "user_id", value: DEMO_USER, not: true });
-  const ordersDemo = await count("standing_orders", { column: "user_id", value: DEMO_USER });
-  const ordersOthers = await count("standing_orders", { column: "user_id", value: DEMO_USER, not: true });
-  console.log(`purchases:       ${purchasesDemo} for ${DEMO_USER}, ${purchasesOthers} for other users`);
-  console.log(`standing orders: ${ordersDemo} for ${DEMO_USER}, ${ordersOthers} for other users`);
-  const others: string[] = [];
-  for (const table of WIPED_TABLES.filter((t) => t !== "purchases" && t !== "standing_orders")) {
-    others.push(`${table} ${await count(table)}`);
-  }
-  console.log(`also wiped (all users): ${others.join(", ")}`);
+async function catalog(table: "products" | "seed_products"): Promise<CatalogRow[]> {
+  const { data, error } = await db().from(table).select(CATALOG_COLUMNS);
+  if (error) throw new Error(`reading ${table} failed (${error.code})`);
+  return z.array(catalogRowSchema).parse(data ?? []);
 }
 
-async function printSummary(): Promise<void> {
-  const { data: products, error } = await db().from("products").select("visible");
-  if (error) throw new Error(`reading products failed (${error.code})`);
-  const visible = (products ?? []).filter((p) => (p as { visible: boolean }).visible).length;
-  const seedCount = await count("seed_products");
-  console.log(`products: ${products?.length ?? 0} (${visible} visible, ${(products?.length ?? 0) - visible} hidden)`);
-  check((products?.length ?? 0) === seedCount, `products match seed_products (${seedCount} rows)`);
+async function printWhatWillBeWiped(): Promise<void> {
+  const others = WIPED_TABLES.filter((t) => t !== "purchases" && t !== "standing_orders");
+  const [purchasesDemo, purchasesOthers, ordersDemo, ordersOthers, otherCounts, mandate] = await Promise.all([
+    count("purchases", { column: "user_id", value: DEMO_USER }),
+    count("purchases", { column: "user_id", value: DEMO_USER, not: true }),
+    count("standing_orders", { column: "user_id", value: DEMO_USER }),
+    count("standing_orders", { column: "user_id", value: DEMO_USER, not: true }),
+    Promise.all(others.map((table) => count(table))),
+    getActiveMandate(DEMO_USER),
+  ]);
+  console.log(`purchases:       ${purchasesDemo} for ${DEMO_USER}, ${purchasesOthers} for other users`);
+  console.log(`standing orders: ${ordersDemo} for ${DEMO_USER}, ${ordersOthers} for other users`);
+  console.log(`also wiped (all users): ${others.map((t, i) => `${t} ${otherCounts[i]}`).join(", ")}`);
+  const target = `${DEMO_MANDATE} at ${formatGel(DEMO_LIMIT)} a month on the active card`;
+  if (!mandate) console.log(`mandate: none active; the reset creates ${target}`);
+  else if (mandate.id === DEMO_MANDATE) {
+    console.log(`mandate: ${mandate.id} (now ${formatGel(mandate.monthly_limit)}) is re-signed as ${target}`);
+  } else {
+    console.log(`mandate: the active mandate ${mandate.id} (${formatGel(mandate.monthly_limit)}) is revoked; replaced by ${target}`);
+  }
+}
 
-  const mandate = await getActiveMandate(DEMO_USER);
-  const budget = await getMandateBudget(DEMO_USER);
-  check(mandate?.id === DEMO_MANDATE && budget !== null, `${DEMO_MANDATE} is the active mandate`);
-  if (!mandate || !budget) return;
+async function checkCatalog(): Promise<void> {
+  const [products, seed] = await Promise.all([catalog("products"), catalog("seed_products")]);
+  const hidden = (rows: CatalogRow[]) => rows.filter((r) => !r.visible).length;
   console.log(
-    `mandate: ${mandate.id}, limit ${formatGel(budget.monthly_limit)}, spent ${formatGel(budget.spent_this_month)}, ` +
-      `remaining ${formatGel(budget.remaining)}, shops ${mandate.allowed_shops.join(" ")}, expires ${mandate.expires_at}`,
+    `products: ${products.length} (${hidden(products)} hidden); seed_products: ${seed.length} (${hidden(seed)} hidden)`,
   );
-  check(budget.remaining === budget.monthly_limit, "the whole monthly limit is available");
+  const live = new Map(products.map((p) => [p.id, p]));
+  const differing = seed.filter((s) => {
+    const p = live.get(s.id);
+    return (
+      !p ||
+      p.price !== s.price ||
+      p.delivery_fee !== s.delivery_fee ||
+      p.in_stock !== s.in_stock ||
+      p.visible !== s.visible
+    );
+  }).length;
+  check(products.length === seed.length, `products has as many rows as seed_products (${seed.length})`);
+  check(differing === 0, `products match seed_products on price, delivery, stock and visibility (${differing} differ)`);
+}
 
-  for (const table of WIPED_TABLES) {
-    check((await count(table)) === 0, `${table} is empty`);
+async function checkMandateAndCard(): Promise<void> {
+  const [mandate, budget, cards, mandateRow] = await Promise.all([
+    getActiveMandate(DEMO_USER),
+    getMandateBudget(DEMO_USER),
+    listCards(DEMO_USER),
+    db().from("mandates").select("card_id").eq("id", DEMO_MANDATE).maybeSingle(),
+  ]);
+  check(mandate?.id === DEMO_MANDATE && budget !== null, `${DEMO_MANDATE} is the active mandate`);
+  if (mandate && budget) {
+    console.log(
+      `mandate: ${mandate.id}, limit ${formatGel(budget.monthly_limit)}, spent ${formatGel(budget.spent_this_month)}, ` +
+        `remaining ${formatGel(budget.remaining)}, shops ${mandate.allowed_shops.join(" ")}, expires ${mandate.expires_at}`,
+    );
+    check(budget.remaining === budget.monthly_limit, "the whole monthly limit is available");
   }
 
-  const cards = await listCards(DEMO_USER);
   check(cards.length === 1, `${DEMO_USER} has one active card`);
-  const { data: mandateRow, error: mandateError } = await db()
-    .from("mandates")
-    .select("card_id")
-    .eq("id", DEMO_MANDATE)
-    .single();
-  if (mandateError) throw new Error(`reading ${DEMO_MANDATE} failed (${mandateError.code})`);
-  console.log(`card: ${cards[0].provider} ${cards[0].masked_card ?? "(no masked number)"}`);
-  check((mandateRow as { card_id: string }).card_id === cards[0].id, `${DEMO_MANDATE} is signed on the active card`);
+  if (cards[0]) console.log(`card: ${cards[0].provider} ${cards[0].masked_card ?? "(no masked number)"}`);
+  if (mandateRow.error) throw new Error(`reading ${DEMO_MANDATE} failed (${mandateRow.error.code})`);
+  const cardId = mandateRow.data === null ? null : mandateCardSchema.parse(mandateRow.data).card_id;
+  check(cards[0] !== undefined && cardId === cards[0].id, `${DEMO_MANDATE} is signed on the active card`);
+}
+
+async function checkWiped(): Promise<void> {
+  const counts = await Promise.all(WIPED_TABLES.map((table) => count(table)));
+  WIPED_TABLES.forEach((table, i) => check(counts[i] === 0, `${table} is empty (${counts[i]})`));
+}
+
+async function checkKept(email: string, before: DemoUser | null, cardBefore: string | null): Promise<void> {
+  const [after, cardAfter] = await Promise.all([readDemoUser(), activeCardId()]);
+  check(after !== null && after.email === email, `${DEMO_USER} exists with DEMO_USER_EMAIL`);
+  check(
+    before === null || after?.mcp_secret_hash === before.mcp_secret_hash,
+    `MCP secret hash kept (${after?.mcp_secret_hash ? "set" : "not issued"})`,
+  );
+  check(
+    before === null || after?.auth_user_id === before.auth_user_id,
+    `sign-in link kept (${after?.auth_user_id ? "linked" : "not linked"})`,
+  );
+  check(cardBefore === null || cardAfter === cardBefore, "saved card kept");
 }
 
 async function main(): Promise<number> {
+  const started = performance.now();
   const email = process.env.DEMO_USER_EMAIL;
   if (!email) {
     console.error("DEMO_USER_EMAIL is not set in .env. Nothing was changed.");
@@ -121,20 +185,22 @@ async function main(): Promise<number> {
 
   console.log(`database: ${new URL(supabaseUrl).host}   (local output only: don't paste this host anywhere)`);
   console.log("Stop `npm run watcher` first, so it doesn't fire in the middle of a rehearsal.");
-  await printWhatWillBeWiped();
+  const [, before, cardBefore, emailTaken] = await Promise.all([
+    printWhatWillBeWiped(),
+    readDemoUser(),
+    activeCardId(),
+    emailTakenByAnotherUser(email),
+  ]);
 
-  const before = await readDemoUser();
-  const cardBefore = await activeCardId();
-  const emailChanges = before !== null && before.email !== email;
-  if (emailChanges) {
+  if (before !== null && before.email !== email) {
     console.log(`note: DEMO_USER_EMAIL differs from ${DEMO_USER}'s current email, so the reset would change it.`);
     if (yes && !newEmail) {
       console.error("Refusing: check DEMO_USER_EMAIL in .env, or add --new-email to change it. Nothing was changed.");
       return 1;
     }
   }
-  if (await emailTakenByAnotherUser(email)) {
-    console.error(`DEMO_USER_EMAIL already belongs to another user, so reset_demo() would fail. Nothing was changed.`);
+  if (emailTaken) {
+    console.error("DEMO_USER_EMAIL already belongs to another user, so reset_demo() would fail. Nothing was changed.");
     return 1;
   }
 
@@ -145,37 +211,34 @@ async function main(): Promise<number> {
   }
 
   console.log("\nResetting...");
-  const started = performance.now();
+  const rpcStarted = performance.now();
   const { error } = await db().rpc("reset_demo", { p_demo_email: email });
-  const elapsed = performance.now() - started;
+  const rpcMs = performance.now() - rpcStarted;
   if (error) {
-    console.error(`reset_demo() failed (${error.code}) after ${elapsed.toFixed(0)} ms`);
+    console.error(`reset_demo() failed (${error.code}) after ${rpcMs.toFixed(0)} ms`);
     return 1;
   }
-  console.log(`reset_demo(): ${elapsed.toFixed(0)} ms\n`);
+  console.log(`reset_demo(): ${rpcMs.toFixed(0)} ms\n`);
 
-  await printSummary();
+  await checkCatalog();
+  await checkMandateAndCard();
+  await checkWiped();
+  await checkKept(email, before, cardBefore);
 
-  const after = await readDemoUser();
-  check(after !== null && after.email === email, `${DEMO_USER} exists with DEMO_USER_EMAIL`);
-  check(
-    before === null || after?.mcp_secret_hash === before.mcp_secret_hash,
-    `MCP secret hash kept (${after?.mcp_secret_hash ? "set" : "not issued"})`,
-  );
-  check(
-    before === null || after?.auth_user_id === before.auth_user_id,
-    `sign-in link kept (${after?.auth_user_id ? "linked" : "not linked"})`,
-  );
-  check(cardBefore === null || (await activeCardId()) === cardBefore, "saved card kept");
+  const totalMs = performance.now() - started;
+  check(totalMs <= LIMIT_MS, `the whole run took ${totalMs.toFixed(0)} ms (limit ${LIMIT_MS} ms)`);
 
-  check(elapsed <= LIMIT_MS, `reset took ${elapsed.toFixed(0)} ms (limit ${LIMIT_MS} ms)`);
-  return 0;
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(failed === 0 ? "\nAll checks passed." : `\n${failed} of ${results.length} checks FAILED.`);
+  return failed === 0 ? 0 : 1;
 }
 
 main()
-  .then((code) => process.exit(code))
+  .then((code) => {
+    process.exitCode = code;
+  })
   .catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "unknown error";
-    console.error(error instanceof CheckFailed ? `FAILED: ${message}` : `error: ${message}`);
-    process.exit(1);
+    console.error(`error: ${message}`);
+    process.exitCode = 1;
   });
