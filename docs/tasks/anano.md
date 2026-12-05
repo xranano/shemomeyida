@@ -56,7 +56,7 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 - [x] **A7 · Wallet: live activity feed** · Needs: U4
   Home screen listing purchases, denials and approvals, newest first, updating without a refresh (poll every two seconds).
   **Done when:** a purchase appears within two seconds of happening.
-  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`, polls every 1.5 s (a refresh takes ~200 ms, so 2 s polling could miss the target); a test insert showed up in 0.9 s. Still reads `purchases` directly in `app/(wallet)/activity-data.ts`: switch to U4's activity function when it lands._
+  _Done: `app/(wallet)/page.tsx` + `components/activity-refresh.tsx`. Reads U4's `listActivity` (`lib/wallet/activity.ts`) server-side via `app/(wallet)/activity-data.ts`, including payment failures and user approvals/rejections. Polls every 1 s, because one render (feed + budget + orders) takes up to ~0.6 s in dev; test purchases showed up in 0.6–1.5 s. U4 shows only settled purchases (charged, denied, needs approval, failed, rejected), not in-flight ones._
 
 ## P1: these raise the score
 
