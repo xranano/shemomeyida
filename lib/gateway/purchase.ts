@@ -77,12 +77,15 @@ export async function processPurchase(
   const assessment = await deps.assess(request);
   const result = await takeOrderSlot(request, assessment.result, deps);
   const row = purchaseRow(purchaseId, request, result, assessment.mandateId, assessment.productName);
-  if ((await record(row, deps)) === "exists") {
+  const recorded = await record(row, deps);
+  if (recorded === "exists") {
     // A concurrent call with the same request_id got there first: report what it did.
     const winner = await deps.purchases.find(purchaseId, request.user_id);
     if (winner) return resultFromStored(winner);
   }
   await deps.audit("decision", decisionPayload(row));
+  // Only refusals get this far unrecorded: there is no row to approve later or to point at.
+  if (recorded === "not_recorded") return { ...result, purchase_id: null };
   if (result.decision === "needs_approval") await askUser(row, request, deps);
   if (result.decision !== "approved") return { ...result, purchase_id: purchaseId };
   return finishApproved(row, deps);
