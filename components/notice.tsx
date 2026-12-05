@@ -73,9 +73,20 @@ export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeH
   );
 }
 
-export function NotFoundPage({ homeHref = "/", homeLabel = "მთავარ გვერდზე" }: { homeHref?: string; homeLabel?: string }) {
+export function NotFoundPage({
+  homeHref = "/",
+  homeLabel = "მთავარ გვერდზე",
+  standalone = true,
+}: {
+  homeHref?: string;
+  homeLabel?: string;
+  /** True outside any section layout (the root 404): paint our own light page instead of the browser theme. */
+  standalone?: boolean;
+}) {
   return (
-    <main className="mx-auto max-w-xl px-6 py-16 text-center">
+    <main
+      className={`mx-auto px-6 py-16 text-center ${standalone ? "min-h-screen bg-white text-ink" : "max-w-xl"}`}
+    >
       <div className="text-5xl" aria-hidden>
         🔍
       </div>
