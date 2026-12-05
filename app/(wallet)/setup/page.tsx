@@ -1,6 +1,6 @@
 import { SHOPS } from "@/lib/shop/shops";
 import { getActiveMandate } from "@/lib/wallet/mandates";
-import { DEMO_USER_ID } from "../orders/data";
+import { requirePageUser } from "@/lib/auth";
 import { signMandateAction, startCardSaveAction } from "./actions";
 import { getSavedCard } from "./data";
 
@@ -98,13 +98,13 @@ export default async function SetupPage({
 }: {
   searchParams: Promise<{ card?: string; mandate?: string }>;
 }) {
+  const { userId } = await requirePageUser();
   const { card: cardParam, mandate: mandateParam } = await searchParams;
   const cardNotice = cardParam ? CARD_NOTICES[cardParam] : undefined;
   const mandateNotice = mandateParam ? MANDATE_NOTICES[mandateParam] : undefined;
-  // TODO(U3): use the signed-in user instead of the demo user.
   const [card, mandate] = await Promise.all([
-    getSavedCard(DEMO_USER_ID),
-    getActiveMandate(DEMO_USER_ID).catch(() => null),
+    getSavedCard(userId),
+    getActiveMandate(userId).catch(() => null),
   ]);
 
   const limitValue = mandate ? String(mandate.monthly_limit / 100) : "1000";

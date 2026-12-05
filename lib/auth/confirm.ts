@@ -1,29 +1,39 @@
-import type { ConfirmationLink, EmailConfirmer } from "./ports";
+import type { ConfirmationLink, EmailConfirmer, LinkPurpose } from "./ports";
 
 export interface ConfirmDeps {
   confirmer: EmailConfirmer;
 }
 
-/**
- * Handles the link from the confirmation email and says where to send the browser next.
- * The answer is always one of our own fixed paths, never something taken from the link.
- */
+// Where each kind of link lands. Always our own fixed paths, never something taken from the link.
+const DESTINATIONS: Record<LinkPurpose, { ok: string; failed: string }> = {
+  signup: { ok: "/sign-in?confirmed=1", failed: "/sign-in?error=link_invalid" },
+  recovery: { ok: "/reset-password", failed: "/forgot-password?error=link_invalid" },
+};
+
+/** Handles a link from a sign-up or password-reset email and says where to send the browser next. */
 export async function confirmEmail(url: URL, deps: ConfirmDeps): Promise<string> {
-  const link = readLink(url.searchParams);
-  if (link && (await deps.confirmer.confirm(link))) return "/sign-in?confirmed=1";
-  return "/sign-in?error=link_invalid";
+  const purpose = readPurpose(url.searchParams);
+  if (!purpose) return DESTINATIONS.signup.failed;
+
+  const link = readLink(url.searchParams, purpose);
+  const confirmed = link !== null && (await deps.confirmer.confirm(link));
+  return confirmed ? DESTINATIONS[purpose].ok : DESTINATIONS[purpose].failed;
 }
 
-/** Only sign-up confirmations are handled here; password-reset or magic links are not. */
-const CONFIRMATION_TYPES = new Set(["signup", "email"]);
+/** No type means a sign-up code link. Other types (magic link, email change) are not handled here. */
+function readPurpose(params: URLSearchParams): LinkPurpose | null {
+  const type = params.get("type");
+  if (type === null || type === "signup" || type === "email") return "signup";
+  if (type === "recovery") return "recovery";
+  return null;
+}
 
-function readLink(params: URLSearchParams): ConfirmationLink | null {
+function readLink(params: URLSearchParams, purpose: LinkPurpose): ConfirmationLink | null {
   const code = params.get("code");
-  if (code) return { kind: "code", code };
+  if (code) return { kind: "code", code, purpose };
 
   const tokenHash = params.get("token_hash");
-  const type = params.get("type");
-  if (tokenHash && type && CONFIRMATION_TYPES.has(type)) return { kind: "token_hash", tokenHash };
+  if (tokenHash) return { kind: "token_hash", tokenHash, purpose };
 
   return null;
 }

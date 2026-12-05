@@ -6,7 +6,8 @@ import { formatGel } from "@/lib/money";
 import { shopName } from "@/lib/shop/shops";
 import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
 import { countAuditEntries, listActivity, type ActivityItem } from "./activity-data";
-import { DEMO_USER_ID, listOrders, type OrderRow } from "./orders/data";
+import { requirePageUser } from "@/lib/auth";
+import { listOrders, type OrderRow } from "./orders/data";
 
 export const dynamic = "force-dynamic";
 
@@ -141,20 +142,20 @@ function Check({ tone = "sky" }: { tone?: "sky" | "violet" }) {
 }
 
 export default async function ActivityPage() {
+  const { userId } = await requirePageUser();
   let items: ActivityItem[] = [];
   let failed = false;
   try {
-    items = await listActivity(DEMO_USER_ID);
+    items = await listActivity(userId);
   } catch (e) {
     console.error(e);
     failed = true;
   }
 
-  // TODO(U3): use the signed-in user instead of the demo user.
   const [mandate, budget, orders, auditCount] = await Promise.all([
-    getActiveMandate(DEMO_USER_ID).catch(() => null),
-    getMandateBudget(DEMO_USER_ID).catch(() => null),
-    listOrders(DEMO_USER_ID).catch(() => [] as OrderRow[]),
+    getActiveMandate(userId).catch(() => null),
+    getMandateBudget(userId).catch(() => null),
+    listOrders(userId).catch(() => [] as OrderRow[]),
     countAuditEntries().catch(() => null),
   ]);
 

@@ -5,7 +5,8 @@ import { formatGel } from "@/lib/money";
 import { shopName } from "@/lib/shop/shops";
 import { getMandateBudget } from "@/lib/wallet/mandates";
 import { orderAction, type Move } from "./actions";
-import { DEMO_USER_ID, listOrders, type OrderRow } from "./data";
+import { requirePageUser } from "@/lib/auth";
+import { listOrders, type OrderRow } from "./data";
 
 export const dynamic = "force-dynamic";
 
@@ -184,11 +185,11 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ error?: string; status?: string }>;
 }) {
+  const { userId } = await requirePageUser();
   const { error, status: statusParam } = await searchParams;
-  // TODO(U3): use the signed-in user instead of the demo user.
   const [orders, budget] = await Promise.all([
-    listOrders(DEMO_USER_ID),
-    getMandateBudget(DEMO_USER_ID).catch(() => null),
+    listOrders(userId),
+    getMandateBudget(userId).catch(() => null),
   ]);
   const pending = orders.filter((o) => o.status === "pending_confirmation");
   const rest = orders.filter((o) => o.status !== "pending_confirmation");
