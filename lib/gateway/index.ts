@@ -46,12 +46,22 @@ export interface Assessment {
   productName: string | null;
 }
 
+export interface AssessOptions {
+  /**
+   * The user has approved this purchase (I4). Every check runs again on today's data except the
+   * standing order's own max_total, which is the limit the user just chose to go over.
+   */
+  approvedByUser?: boolean;
+}
+
 export async function assess(
   request: PurchaseRequest,
   readers: GatewayReaders = databaseReaders(),
+  options: AssessOptions = {},
 ): Promise<Assessment> {
   const facts = await loadFacts(request, readers);
-  const refusal = firstRefusal(facts);
+  const checks = options.approvedByUser ? CHECKS.filter((check) => check !== fitsStandingOrderLimit) : CHECKS;
+  const refusal = firstRefusal(facts, checks);
   return {
     result: refusal ? refused(refusal) : approved(facts),
     mandateId: facts.mandate?.id ?? null,
@@ -70,8 +80,8 @@ async function loadFacts(request: PurchaseRequest, readers: GatewayReaders): Pro
   return { request, mandate, product, standingOrder, spentThisMonth, now: new Date() };
 }
 
-function firstRefusal(facts: PurchaseFacts): Refusal | null {
-  for (const check of CHECKS) {
+function firstRefusal(facts: PurchaseFacts, checks: readonly Check[]): Refusal | null {
+  for (const check of checks) {
     const refusal = check(facts);
     if (refusal) return refusal;
   }
