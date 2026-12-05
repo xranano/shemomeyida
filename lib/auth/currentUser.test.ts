@@ -124,3 +124,11 @@ test("a wallet page sees nobody for an unverified cookie session", async () => {
 
   assert.equal(user, null);
 });
+
+test("refuses a token issued to an outside app through OAuth (the agent is not the human)", async () => {
+  const { provider } = providerKnowing("oauth-token", { ...verifiedAccount, oauthClientId: "claude-client" });
+
+  const user = await getCurrentUser(requestWith("Bearer oauth-token"), { provider, directory: directoryWith(ninoRow) });
+
+  assert.equal(user, null);
+});

@@ -27,6 +27,9 @@ export async function getCurrentUser(request: Request, deps: CurrentUserDeps): P
   const account: AuthAccount | null = token
     ? await deps.provider.verifyAccessToken(token)
     : ((await deps.session?.getSessionAccount()) ?? null);
+  // A token issued to an outside app (Claude's connector) is the agent, not the human:
+  // it may only call /api/mcp, never the wallet API where mandates are signed and orders confirmed.
+  if (account?.oauthClientId) return null;
   return toPrincipal(account, deps.directory);
 }
 

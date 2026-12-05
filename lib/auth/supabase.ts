@@ -23,7 +23,23 @@ export function supabaseAuthProvider(client: SupabaseClient = db()): AuthProvide
         authUserId: user.id,
         email: user.email.toLowerCase(),
         emailConfirmed: Boolean(user.email_confirmed_at),
+        oauthClientId: oauthClientIdOf(accessToken),
       };
     },
   };
+}
+
+/**
+ * The `client_id` claim of a token Supabase's OAuth server issued to an outside app, or null.
+ * Read only after getUser() has accepted the token, so the payload is already verified.
+ */
+export function oauthClientIdOf(accessToken: string): string | null {
+  const payload = accessToken.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { client_id?: unknown };
+    return typeof claims.client_id === "string" && claims.client_id ? claims.client_id : null;
+  } catch {
+    return null;
+  }
 }
