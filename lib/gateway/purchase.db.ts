@@ -4,6 +4,7 @@ import { recordOrder } from "@/lib/shop/catalog";
 import { assess } from "./index";
 import { appendAudit } from "./audit";
 import type { OrderSlots, PurchaseDeps, PurchaseStore, ShopOrderPlacer, StoredPurchase } from "./purchase";
+import type { ApprovalStore, StoredApproval } from "./approval";
 
 // The real collaborators of processPurchase(): Supabase, Ujera's chargeOnce (U5),
 // and Nino's shop (N1), called in-process because the app is one monolith.
@@ -15,11 +16,12 @@ const UNIQUE_VIOLATION = "23505";
 
 export function databasePurchaseDeps(): PurchaseDeps {
   return {
-    assess: (request) => assess(request),
+    assess: (request, options) => assess(request, undefined, options),
     purchases: purchaseStore(),
     orderSlots: orderSlots(),
     charge: (input) => chargeOnce(input),
     shop: shopOrders(),
+    approvals: approvalStore(),
     audit: (event, payload) => appendAudit(event, payload),
   };
 }
@@ -44,9 +46,51 @@ function purchaseStore(): PurchaseStore {
       return "inserted";
     },
 
+    async update(purchaseId, fromStatus, changes) {
+      const { data, error } = await db()
+        .from("purchases")
+        .update(changes)
+        .eq("id", purchaseId)
+        .eq("status", fromStatus)
+        .select("id");
+      if (error) throw failed("updating the purchase", error);
+      return Array.isArray(data) && data.length > 0;
+    },
+
     async setShopOrder(purchaseId, shopOrderId) {
       const { error } = await db().from("purchases").update({ shop_order_id: shopOrderId }).eq("id", purchaseId);
       if (error) throw failed("saving the shop order id", error);
+    },
+  };
+}
+
+function approvalStore(): ApprovalStore {
+  return {
+    async create(approval) {
+      const { error } = await db().from("approvals").insert(approval);
+      if (error?.code === UNIQUE_VIOLATION) return; // already asked for this purchase
+      if (error) throw failed("storing the approval", error);
+    },
+
+    async find(purchaseId) {
+      const { data, error } = await db()
+        .from("approvals")
+        .select("purchase_id, user_id, request, status, created_at")
+        .eq("purchase_id", purchaseId)
+        .maybeSingle();
+      if (error) throw failed("reading the approval", error);
+      return data as StoredApproval | null;
+    },
+
+    async close(purchaseId, status) {
+      const { data, error } = await db()
+        .from("approvals")
+        .update({ status, decided_at: new Date().toISOString() })
+        .eq("purchase_id", purchaseId)
+        .eq("status", "pending")
+        .select("purchase_id");
+      if (error) throw failed("closing the approval", error);
+      return Array.isArray(data) && data.length > 0;
     },
   };
 }
