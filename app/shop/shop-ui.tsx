@@ -22,15 +22,33 @@ const CONDITION_KA: Record<Product["condition"], string> = {
 /** A simple picture for a product until real images exist. */
 function productIcon(p: Product): string {
   const text = `${p.id} ${p.name}`.toLowerCase();
+  // Most specific first: "galaxy watch" before "galaxy", "charger" before "iphone".
   const icons: [RegExp, string][] = [
-    [/airpods|buds|headphone|earbud|speaker/, "🎧"],
-    [/kindle|book/, "📖"],
-    [/phone|iphone|galaxy s/, "📱"],
-    [/laptop|macbook|notebook/, "💻"],
     [/watch/, "⌚"],
-    [/tv|monitor/, "🖥️"],
-    [/camera/, "📷"],
-    [/game|console|lego|toy/, "🎮"],
+    [/charger|powercore|power bank/, "🔌"],
+    [/airpods|buds|headphone|earbud|wh-1000/, "🎧"],
+    [/speaker|jbl|flip/, "🔊"],
+    [/karaoke|mic/, "🎤"],
+    [/kindle|\bbook/, "📖"],
+    [/ipad|tablet/, "📱"],
+    [/phone|iphone|galaxy|redmi/, "📱"],
+    [/macbook|laptop|ideapad|notebook/, "💻"],
+    [/mouse|mx master/, "🖱️"],
+    [/keyboard|k380/, "⌨️"],
+    [/monitor|tv/, "🖥️"],
+    [/drone|dji/, "🚁"],
+    [/camera|polaroid|instax/, "📷"],
+    [/playstation|ps5|switch|xbox|controller|console/, "🎮"],
+    [/lego/, "🧱"],
+    [/hot wheels|track/, "🏎️"],
+    [/puzzle|rubik|cube/, "🧩"],
+    [/monopoly|catan|alias|board game/, "🎲"],
+    [/scooter/, "🛴"],
+    [/yoga/, "🧘"],
+    [/football|ball/, "⚽"],
+    [/ukulele|guitar/, "🎸"],
+    [/vacuum|dyson/, "🧹"],
+    [/airfryer|fryer/, "🍟"],
     [/coffee|kettle/, "☕"],
   ];
   return icons.find(([re]) => re.test(text))?.[1] ?? "🛍️";

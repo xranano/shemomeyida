@@ -1,13 +1,13 @@
 import type { Product, Tetri } from "@/lib/contracts";
 import { db } from "@/lib/db";
-import { FIXTURE_PRODUCTS } from "@/lib/fixtures";
+import { SHOP_PRODUCTS } from "./products-data";
 
 // Nino (N1): the shop's catalog and orders. Every shop route and page goes through
 // this file.
 //
 // With SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY set, data lives in the
 // `products`, `seed_products` and `shop_orders` tables (U1). Without them it
-// lives in server memory, seeded from the fixtures: changes survive file saves
+// lives in server memory, seeded from products-data.ts: changes survive file saves
 // in `npm run dev` but are lost on restart and are not shared between Vercel
 // instances.
 
@@ -79,7 +79,7 @@ const globalStore = globalThis as unknown as { __shopCatalog?: Store };
 
 function freshStore(): Store {
   return {
-    products: new Map(FIXTURE_PRODUCTS.map((p) => [p.id, { ...p, visible: true }])),
+    products: new Map(SHOP_PRODUCTS.map((p) => [p.id, { ...p, visible: true }])),
     orders: [],
   };
 }
@@ -213,7 +213,7 @@ export async function listOrders(): Promise<ShopOrder[]> {
 
 /**
  * Restores prices, stock and visibility from the template catalog.
- * Memory: the fixtures, and orders are cleared.
+ * Memory: products-data.ts, and orders are cleared.
  * Database: products are copied back from seed_products; shop_orders are kept,
  * because they belong to purchases (a full demo reset is reset_demo(), U6).
  */
@@ -245,13 +245,13 @@ export async function resetCatalog(): Promise<void> {
 
 /** What the shop pages show: a visible product plus its regular price. */
 export interface ShopItem extends Product {
-  /** The template price (seed_products, or the fixtures in memory). Higher than price = on sale. */
+  /** The template price (seed_products, or products-data.ts in memory). Higher than price = on sale. */
   regular_price: Tetri;
 }
 
 /** Regular prices by product id, from the template catalog. */
 async function regularPrices(): Promise<Map<string, Tetri>> {
-  if (!usingDatabase()) return new Map(FIXTURE_PRODUCTS.map((p) => [p.id, p.price]));
+  if (!usingDatabase()) return new Map(SHOP_PRODUCTS.map((p) => [p.id, p.price]));
   const { data, error } = await db().from("seed_products").select("id, price");
   if (error) fail("seed_products", error);
   return new Map((data ?? []).map((r) => [r.id as string, r.price as Tetri]));
