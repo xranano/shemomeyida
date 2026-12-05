@@ -29,11 +29,11 @@ export interface ChargeDeps {
 
 /** What the user sees when a charge fails. Same informal register as the wallet's MESSAGES_KA. */
 export const PAYMENT_MESSAGES_KA = {
-  card_declined: "გადახდა ვერ შესრულდა: ბარათმა უარი თქვა. სცადე სხვა ბარათი.",
-  card_token_invalid: "შენახული ბარათის ვადა ამოიწურა. შეინახე ბარათი თავიდან.",
+  card_declined: "გადახდა უარყოფილია. სცადე სხვა საბანკო ბარათით.",
+  card_token_invalid: "შენახული ბარათის მოქმედების ვადა ამოიწურა. დაამატე მოქმედი საბანკო ბარათი.",
   provider_outcome_unknown:
     "გადახდის სერვისმა არ უპასუხა, ამიტომ ჯერ არ ვიცით, ჩამოგეჭრა თუ არა თანხა. სანამ თავიდან სცდი, შეამოწმე ბარათის ამონაწერი.",
-  no_card: "შენახული ბარათი ვერ მოიძებნა. შეინახე ბარათი თავიდან.",
+  no_card: "შენახული ბარათი ვერ მოიძებნა. ხელახლა დაამატე საბანკო ბარათი.",
   other: "გადახდა ვერ შესრულდა. სცადე მოგვიანებით.",
 } as const;
 

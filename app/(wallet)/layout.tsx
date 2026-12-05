@@ -1,17 +1,17 @@
-import { Noto_Sans_Georgian } from "next/font/google";
+import { walletFontVars } from "../fonts";
 import { WalletHeader } from "@/components/wallet-header";
+import { getSessionUser } from "@/lib/auth";
+import { getSavedCard } from "./setup/data";
 
-// Georgian letters: Geist has none, so the wallet uses Noto like the shop.
-const walletFont = Noto_Sans_Georgian({
-  subsets: ["georgian", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-export default function WalletLayout({ children }: { children: React.ReactNode }) {
+export default async function WalletLayout({ children }: { children: React.ReactNode }) {
+  // Each page checks sign-in itself; the layout only decides what the header shows.
+  const user = await getSessionUser().catch(() => null);
+  const card = user ? await getSavedCard(user.userId).catch(() => null) : null;
   return (
-    <div className={`${walletFont.className} min-h-screen bg-neutral-50 text-neutral-900`}>
-      <WalletHeader />
+    <div
+      className={`${walletFontVars} wallet-font min-h-screen bg-white text-ink`}
+    >
+      <WalletHeader email={user?.email ?? null} maskedCard={card?.maskedCard ?? null} />
       {children}
     </div>
   );
