@@ -38,8 +38,9 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Stub until then: mock adapter that marks a fake card as saved.
   **Done when:** a new user can save a card and sign a mandate.
 
-- [ ] **A6 · Wallet: standing orders screen** · Needs: U3
+- [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
+  Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
   **Done when:** cancelling an order in the browser changes its status in the database.
 
 - [ ] **A7 · Wallet: live activity feed** · Needs: U4
