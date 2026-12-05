@@ -78,3 +78,18 @@ export interface PaymentAdapter {
     purchaseId: string,
   ): Promise<{ ok: boolean; providerPaymentId?: string; error?: string }>;
 }
+
+// Wallet API (I9a). Every wallet route answers errors in this shape.
+export interface ApiError {
+  error: string; // machine code, e.g. "unauthorized"
+  message_ka: string; // ready to show the user
+}
+
+/** GET /api/auth/me: the signed-in user and how far their setup is. */
+export interface MeResponse {
+  user_id: string;
+  email: string;
+  has_card: boolean;
+  has_active_mandate: boolean;
+  has_mcp_secret: boolean;
+}
