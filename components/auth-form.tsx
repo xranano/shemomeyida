@@ -8,7 +8,7 @@ import type { AuthFormState } from "@/lib/auth/actions";
 
 const FIELD =
   "flex min-h-[52px] items-center gap-2 rounded-xl border-[1.5px] border-field bg-white px-3.5 transition-colors focus-within:border-violet focus-within:shadow-[0_0_0_4px_var(--color-violet-soft)]";
-const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-base text-ink outline-none placeholder:text-faint";
+const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-base text-ink outline-none placeholder:text-faint";
 
 export interface AuthField {
   name: string;
@@ -28,7 +28,7 @@ function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => v
       onClick={onToggle}
       aria-label={shown ? "პაროლის დამალვა" : "პაროლის ჩვენება"}
       aria-pressed={shown}
-      className="press -mr-1.5 flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted hover:bg-surface hover:text-ink"
+      className="press -mr-2.5 flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted hover:bg-surface hover:text-ink"
     >
       <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
@@ -130,8 +130,8 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-[1240px] gap-8 px-5 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-8 md:py-12">
-      <aside className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-night p-7 text-white md:p-10">
+    <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-[1240px] gap-8 px-4 py-6 sm:px-5 sm:py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-8 md:py-12">
+      <aside className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-night p-6 text-white sm:p-7 md:p-10">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-violet opacity-30 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-sky opacity-20 blur-3xl" />
 

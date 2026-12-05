@@ -10,15 +10,15 @@ export const dynamic = "force-dynamic";
 function Row({ label, done, href, todo }: { label: string; done: boolean; href?: string; todo?: string }) {
   return (
     <li className="flex items-center justify-between gap-4 border-b border-line py-3.5 last:border-b-0">
-      <span className="text-[15px] text-body">{label}</span>
+      <span className="shrink-0 text-[15px] text-body">{label}</span>
       {done ? (
         <span className="text-sm font-semibold text-violet-ink">✓ მზადაა</span>
       ) : href ? (
-        <Link href={href} className="text-sm font-semibold text-violet-ink">
+        <Link href={href} className="inline-flex min-h-11 items-center text-right text-sm font-semibold text-violet-ink">
           {todo}
         </Link>
       ) : (
-        <span className="text-sm text-muted">{todo}</span>
+        <span className="text-right text-sm text-muted">{todo}</span>
       )}
     </li>
   );
@@ -29,10 +29,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const [account, { password }] = await Promise.all([getAccountSummary(user).catch(() => null), searchParams]);
 
   return (
-    <main className="mx-auto flex max-w-[720px] flex-col gap-8 px-8 pb-[72px] pt-12">
+    <main className="mx-auto flex max-w-[720px] flex-col gap-6 px-4 pb-14 pt-7 sm:px-5 md:gap-8 md:px-8 md:pb-[72px] md:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="m-0 text-[32px] font-bold leading-[1.2]">პროფილი</h1>
+          <h1 className="m-0 text-[26px] font-bold sm:text-[32px] leading-[1.2]">პროფილი</h1>
           <p className="m-0 mt-2 text-[15px] text-muted">{user.email}</p>
         </div>
         <form action={signOutAction}>
@@ -47,7 +47,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
       {password === "changed" && <AuthNotice tone="ok">პაროლი შეიცვალა.</AuthNotice>}
 
-      <section className="rounded-[18px] border border-line p-6">
+      <section className="rounded-[18px] border border-line p-5 sm:p-6">
         <h2 className="m-0 mb-2 text-lg font-bold">ანგარიში</h2>
         {account ? (
           <ul className="m-0 list-none p-0">
@@ -60,7 +60,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
-      <section className="rounded-[18px] border border-line p-6">
+      <section className="rounded-[18px] border border-line p-5 sm:p-6">
         <h2 className="m-0 mb-5 text-lg font-bold">პაროლის შეცვლა</h2>
         <AuthForm
           action={changePasswordAction}

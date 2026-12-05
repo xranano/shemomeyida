@@ -17,7 +17,7 @@ export default async function ForgotPasswordPage({ searchParams }: { searchParam
         hideOnSuccess
         fields={[{ name: "email", label: "ელფოსტა", type: "email", autoComplete: "email", placeholder: "name@example.com" }]}
       />
-      <Link href="/sign-in" className="self-center text-sm text-violet-ink no-underline hover:underline">
+      <Link href="/sign-in" className="-my-2 self-center py-3 text-sm text-violet-ink no-underline hover:underline">
         ← შესვლაზე დაბრუნება
       </Link>
     </AuthShell>
