@@ -36,10 +36,27 @@ export async function decide(
   request: PurchaseRequest,
   readers: GatewayReaders = databaseReaders(),
 ): Promise<PurchaseResult> {
+  return (await assess(request, readers)).result;
+}
+
+/** The decision plus the facts it was based on, for the purchase flow (I2) to record. */
+export interface Assessment {
+  result: PurchaseResult;
+  mandateId: string | null;
+  productName: string | null;
+}
+
+export async function assess(
+  request: PurchaseRequest,
+  readers: GatewayReaders = databaseReaders(),
+): Promise<Assessment> {
   const facts = await loadFacts(request, readers);
   const refusal = firstRefusal(facts);
-  if (refusal) return refused(refusal);
-  return approved(facts);
+  return {
+    result: refusal ? refused(refusal) : approved(facts),
+    mandateId: facts.mandate?.id ?? null,
+    productName: facts.product?.name ?? null,
+  };
 }
 
 async function loadFacts(request: PurchaseRequest, readers: GatewayReaders): Promise<PurchaseFacts> {
