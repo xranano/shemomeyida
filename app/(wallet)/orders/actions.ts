@@ -11,6 +11,7 @@ type Status = StandingOrder["status"];
 // Each move names the only status it may start from, so a stale button cannot jump states.
 const MOVES = {
   confirm: { from: "pending_confirmation", to: "active" },
+  reject: { from: "pending_confirmation", to: "cancelled" },
   pause: { from: "active", to: "paused" },
   resume: { from: "paused", to: "active" },
   cancelActive: { from: "active", to: "cancelled" },
