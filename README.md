@@ -15,6 +15,9 @@ npm run dev            # http://localhost:3000
 npm run watcher        # in a second terminal: pings the watcher every 5 s
 ```
 
+`APP_URL` must point at this app (for `npm run dev`: `http://localhost:3000`). The wallet reaches
+the shops over HTTP at `${APP_URL}/api/shop`, as it would a real shop.
+
 Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
 ## Connect the chat agent (MCP)
