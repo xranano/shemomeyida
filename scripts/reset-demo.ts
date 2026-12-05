@@ -252,7 +252,8 @@ async function main(): Promise<number> {
   const { error } = await db().rpc("reset_demo", { p_demo_email: email });
   const rpcMs = performance.now() - rpcStarted;
   if (error) {
-    console.error(`reset_demo() failed (${error.code}) after ${rpcMs.toFixed(0)} ms`);
+    // The message names the failing statement or constraint. Details can quote row values (an email), so never print them.
+    console.error(`reset_demo() failed (${error.code}: ${error.message}) after ${rpcMs.toFixed(0)} ms. Nothing was changed.`);
     return 1;
   }
   console.log(`reset_demo(): ${rpcMs.toFixed(0)} ms\n`);
