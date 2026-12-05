@@ -1,36 +1,61 @@
 // U4 check: a purchase written to the database shows up in the first activity poll after it.
-// Usage: `npx tsx --env-file=.env scripts/smoke-activity.ts`
-// 1. Calls the route handler in this process for the checks that need no sign-in: no caller -> 401, bad `since` -> 400.
+// Usage: `npm run dev` in another terminal, then `npx tsx --env-file=.env scripts/smoke-activity.ts`
+//        [--url <app base URL>]   default: APP_URL from .env, else http://localhost:3000
+//        [--skip-route]           only the latency check, when no app is running
+// 1. Calls the running app over HTTP for the checks that need no sign-in: no caller -> 401, bad `since` -> 400.
+//    (Since I9b the caller can come from the session cookie, which needs a real Next request, so the route
+//    handler can't be called in this process any more.)
 // 2. Measures write-to-feed latency with listActivity() directly, so no sign-in or auth bypass is needed.
 // Inserts one `charged` purchase for user-demo in the shared database and deletes it again at the end.
 
 import { db } from "@/lib/db";
-import { GET } from "@/app/api/wallet/activity/route";
 import { listActivity } from "@/lib/wallet/activity";
 
 const USER = "user-demo";
 const LIMIT_MS = 1000;
+const ROUTE_TIMEOUT_MS = 10_000;
 
 /** Throws, so the cleanup in main's finally still runs. */
 function fail(message: string): never {
   throw new Error(message);
 }
 
-async function callRoute(path: string): Promise<{ status: number; text: string }> {
-  const res = await GET(new Request("http://local" + path));
-  const text = await res.text();
-  if (/card_token/i.test(text)) fail("a response mentions card_token");
-  return { status: res.status, text };
+function appBaseUrl(args: string[]): string {
+  const i = args.indexOf("--url");
+  if (i !== -1) {
+    const value = args[i + 1];
+    if (!value || value.startsWith("--")) fail("--url needs a value, for example --url http://localhost:3000");
+    return value;
+  }
+  return process.env.APP_URL || "http://localhost:3000";
+}
+
+/** No cookie and no header: an anonymous caller, as a stranger's browser would be. */
+async function callRoute(base: string, path: string): Promise<number> {
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, base), { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+  } catch {
+    fail("the app doesn't answer. Start `npm run dev` first, pass --url, or pass --skip-route");
+  }
+  if (/card_token/i.test(await res.text())) fail("a response mentions card_token");
+  return res.status;
+}
+
+async function checkRoute(base: string): Promise<void> {
+  const anonymous = await callRoute(base, "/api/wallet/activity");
+  if (anonymous !== 401) fail(`no caller should get 401, got ${anonymous}`);
+  console.log("route (HTTP): no caller -> 401");
+
+  const bad = await callRoute(base, "/api/wallet/activity?since=yesterday");
+  if (bad !== 400) fail(`a bad since should get 400, got ${bad}`);
+  console.log("route (HTTP): bad since -> 400");
 }
 
 async function main() {
-  const anonymous = await callRoute("/api/wallet/activity");
-  if (anonymous.status !== 401) fail(`no caller should get 401, got ${anonymous.status}`);
-  console.log("route: no caller -> 401");
-
-  const bad = await callRoute("/api/wallet/activity?since=yesterday");
-  if (bad.status !== 400) fail(`a bad since should get 400, got ${bad.status}`);
-  console.log("route: bad since -> 400");
+  const args = process.argv.slice(2);
+  if (args.includes("--skip-route")) console.log("route checks SKIPPED (--skip-route): 401 and 400 not checked");
+  else await checkRoute(appBaseUrl(args));
 
   let started = performance.now();
   const first = await listActivity(USER);
