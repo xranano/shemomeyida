@@ -1,2 +1,13 @@
--- Ujera (U1): demo user, a signed mandate and the catalog.
--- Running it must give a clean demo state.
+-- Ujera (U1): back to a clean demo state: the demo user with a card, one active mandate and the catalog.
+-- Safe to run again: it keeps the demo user's mcp_secret_hash, sign-in link and saved cards.
+--
+-- Run it in one of these ways (never commit the real email):
+--   Supabase SQL Editor:  select reset_demo('you@example.com');
+--   psql:                 psql "$DATABASE_URL" -c "set app.demo_email = 'you@example.com'" -f supabase/seed.sql
+--   Local Supabase CLI:   npx supabase db reset   (runs this file with the default email)
+--
+-- Give the demo user an MCP secret (once; a reset keeps it). Generate it on your own machine,
+-- put the secret in the chat client config and store only the hash:
+--   node -e "const c=require('crypto');const s=c.randomBytes(24).toString('hex');console.log(s, c.createHash('sha256').update(s).digest('hex'))"
+--   update users set mcp_secret_hash = '<hash printed above>' where id = 'user-demo';
+select reset_demo(coalesce(nullif(current_setting('app.demo_email', true), ''), 'demo@example.com'));
