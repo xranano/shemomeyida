@@ -1,6 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { gelToTetri } from "@/lib/money";
+import { createMandate, createMandateInput } from "@/lib/wallet/mandates";
+import { WalletError } from "@/lib/wallet/errors";
 import { getPaymentAdapter } from "@/lib/payments/adapter";
 import { DEMO_USER_ID } from "../orders/data";
 
@@ -15,4 +19,37 @@ export async function startCardSaveAction(): Promise<void> {
     redirect("/setup?card=start_failed");
   }
   redirect(redirectUrl);
+}
+
+/** Signs a new mandate from the setup form. Human-only: this runs from the wallet page, never from the agent. */
+export async function signMandateAction(formData: FormData): Promise<void> {
+  const limitGel = Number(String(formData.get("limit") ?? "").replace(/[\s,]/g, ""));
+  const expiry = String(formData.get("expiry") ?? "");
+  const shops = formData.getAll("shops").map(String).filter(Boolean);
+  const agreed = formData.get("agree") === "on";
+
+  if (!agreed) redirect("/setup?mandate=agree");
+  if (!Number.isFinite(limitGel) || limitGel <= 0) redirect("/setup?mandate=limit");
+  if (shops.length === 0) redirect("/setup?mandate=shops");
+  // The date input gives YYYY-MM-DD; the mandate runs to the end of that day in Tbilisi.
+  const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(expiry) ? `${expiry}T23:59:59+04:00` : "";
+
+  const parsed = createMandateInput.safeParse({
+    monthly_limit: gelToTetri(limitGel),
+    allowed_shops: shops,
+    expires_at: expiresAt,
+  });
+  if (!parsed.success) redirect("/setup?mandate=expiry");
+
+  let outcome = "signed";
+  try {
+    // TODO(U3): use the signed-in user instead of the demo user.
+    await createMandate(DEMO_USER_ID, parsed.data);
+  } catch (error) {
+    outcome = error instanceof WalletError && error.code === "no_card" ? "no_card" : "failed";
+    console.error("[setup] mandate sign failed", error instanceof Error ? error.message : "unknown");
+  }
+  revalidatePath("/setup");
+  revalidatePath("/");
+  redirect(`/setup?mandate=${outcome}`);
 }

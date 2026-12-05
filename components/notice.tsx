@@ -3,7 +3,7 @@ import Link from "next/link";
 // Anano (A8): shared empty and error states for the wallet and shop pages.
 
 export function EmptyState({
-  icon = "📭",
+  icon,
   title,
   children,
   action,
@@ -14,16 +14,18 @@ export function EmptyState({
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-12 text-center">
-      <div className="text-4xl" aria-hidden>
-        {icon}
-      </div>
-      <p className="mt-3 font-semibold text-neutral-800">{title}</p>
+    <div className="mt-8 rounded-[18px] border border-dashed border-field bg-white px-6 py-12 text-center">
+      {icon && (
+        <div className="mb-3 text-4xl" aria-hidden>
+          {icon}
+        </div>
+      )}
+      <p className=" font-semibold text-neutral-800">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-md text-sm text-neutral-500">{children}</div>}
       {action && (
         <Link
           href={action.href}
-          className="mt-5 inline-block rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+          className="mt-5 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
         >
           {action.label}
         </Link>
@@ -34,7 +36,7 @@ export function EmptyState({
 
 export function ErrorBanner({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div role="alert" className="mt-4 flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <div role="alert" className="mt-4 flex gap-3 rounded-lg border border-orange bg-white px-4 py-3 text-sm text-orange-ink">
       <span aria-hidden>⚠️</span>
       <div>
         {title && <p className="font-semibold">{title}</p>}
@@ -58,7 +60,7 @@ export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeH
           <button
             type="button"
             onClick={reset}
-            className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+            className="rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
           >
             თავიდან ცდა
           </button>
@@ -81,7 +83,7 @@ export function NotFoundPage({ homeHref = "/", homeLabel = "მთავარ �
       <p className="mt-2 text-neutral-500">ასეთი გვერდი არ არსებობს ან წაშლილია.</p>
       <Link
         href={homeHref}
-        className="mt-6 inline-block rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+        className="mt-6 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
       >
         {homeLabel}
       </Link>
