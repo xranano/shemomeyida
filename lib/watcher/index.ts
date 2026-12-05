@@ -1,4 +1,5 @@
 import type { Decision, Product, ReasonCode, Tetri } from "@/lib/contracts";
+import { notifyPurchase } from "@/lib/email/notify";
 import { decide } from "@/lib/gateway";
 import { listProducts } from "@/lib/shop/catalog";
 import {
@@ -78,14 +79,17 @@ async function runTick(): Promise<TickResult> {
     const offer = bestOffer(order, products);
     if (!offer || alreadyTried(offer, lastAttempts.get(order.id))) continue;
 
-    const decision = await decide({
+    const request = {
       user_id: order.user_id,
-      source: "standing_order",
+      source: "standing_order" as const,
       standing_order_id: order.id,
       shop_id: offer.shop_id,
       product_id: offer.id,
       claimed_total: total(offer),
-    });
+    };
+    // TODO(I2): switch to Ilo's processPurchase() and move notifyPurchase into it.
+    const decision = await decide(request);
+    await notifyPurchase(request, decision);
     await recordAttempt(order, {
       product_id: offer.id,
       total: total(offer),

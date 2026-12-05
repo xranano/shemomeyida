@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"lib/**/*.test.ts\"",
     "flitt:save-card": "tsx --env-file=.env scripts/flitt-save-card.ts",
-    "flitt:charge-test": "tsx --env-file=.env scripts/flitt-charge-test.ts"
+    "flitt:charge-test": "tsx --env-file=.env scripts/flitt-charge-test.ts",
+    "email:test": "tsx --env-file=.env scripts/email-test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
