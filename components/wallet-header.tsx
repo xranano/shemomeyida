@@ -50,7 +50,7 @@ export function WalletHeader({ email, maskedCard }: { email: string | null; mask
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-[10px] px-3.5 py-3 no-underline ${
+                className={`press rounded-[10px] px-3.5 py-3 no-underline ${
                   active ? "bg-violet-soft font-semibold text-violet-ink" : "text-body hover:bg-surface"
                 }`}
               >
@@ -77,7 +77,7 @@ export function WalletHeader({ email, maskedCard }: { email: string | null; mask
               href="/profile"
               aria-label={`პროფილი: ${email}`}
               aria-current={path.startsWith("/profile") ? "page" : undefined}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-night text-[15px] font-bold text-lilac no-underline"
+              className="press inline-flex h-11 w-11 items-center justify-center rounded-full bg-night text-[15px] font-bold text-lilac no-underline"
             >
               {initials(email)}
             </Link>

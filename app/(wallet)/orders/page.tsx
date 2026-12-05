@@ -66,7 +66,7 @@ function MoveButton({
     <form action={orderAction} className="inline">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="move" value={move} />
-      <button type="submit" className={`cursor-pointer font-semibold ${className}`}>
+      <button type="submit" className={`press cursor-pointer font-semibold ${className}`}>
         {children}
       </button>
     </form>
@@ -172,7 +172,7 @@ function OrderActions({ order }: { order: OrderRow }) {
   }
   if (order.status === "done") {
     return (
-      <Link href="/" className="inline-block py-3 text-sm font-semibold text-violet no-underline hover:text-violet-hover">
+      <Link href="/" className="inline-block py-3 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
         აქტივობაში →
       </Link>
     );
@@ -251,7 +251,7 @@ export default async function OrdersPage({
                         key={f.key}
                         href={f.key === "all" ? "/orders" : `/orders?status=${f.key}`}
                         aria-current={on ? "true" : undefined}
-                        className={`inline-flex min-h-10 items-center rounded-[9px] px-3.5 text-sm no-underline ${
+                        className={`press inline-flex min-h-10 items-center rounded-[9px] px-3.5 text-sm no-underline ${
                           on ? "bg-white font-semibold text-ink" : "text-body hover:bg-white/60"
                         }`}
                       >
