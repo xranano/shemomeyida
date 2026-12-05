@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { resolveUser } from "@/lib/mcp/auth";
+import { AuthLookupError, resolveUser } from "@/lib/mcp/auth";
 import { createMcpServer } from "@/lib/mcp/server";
 
 // Anano (A1): MCP over Streamable HTTP. Stateless: one server and transport per request.
@@ -7,7 +7,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function handle(request: Request): Promise<Response> {
-  const userId = resolveUser(request);
+  let userId: string | null;
+  try {
+    userId = await resolveUser(request);
+  } catch (err) {
+    if (!(err instanceof AuthLookupError)) throw err;
+    return Response.json(
+      { jsonrpc: "2.0", error: { code: -32002, message: "Sign-in check unavailable, try again" }, id: null },
+      { status: 503 },
+    );
+  }
   if (!userId) {
     return Response.json(
       {
