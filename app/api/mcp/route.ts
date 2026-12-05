@@ -36,4 +36,17 @@ async function handle(request: Request): Promise<Response> {
   }
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+/**
+ * Stateless server: there is no long-lived stream to open (GET) and no session to
+ * end (DELETE). The spec says to answer 405 so the client keeps using POST only.
+ * Answering GET with an empty stream makes clients such as Claude think the
+ * server dropped the connection ("Couldn't reach").
+ */
+function methodNotAllowed(): Response {
+  return Response.json(
+    { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed" }, id: null },
+    { status: 405, headers: { Allow: "POST" } },
+  );
+}
+
+export { handle as POST, methodNotAllowed as GET, methodNotAllowed as DELETE };
