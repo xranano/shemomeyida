@@ -63,6 +63,7 @@ Vercel deploys `main`.
 | `lib/firewall`, `redteam` | Ilo | Injection screening, attack cases |
 | `lib/payments`, `app/api/payments` | Ujera | Payment adapter (mock, Flitt) |
 | `supabase`, `lib/db.ts`, `app/api/wallet` | Ujera | Schema, seed, wallet data routes |
+| `lib/auth.ts`, `lib/wallet` | Ujera | Who is calling (`getCaller`, `requireHuman`); card, mandate and standing-order data functions |
 | `app/shop`, `app/api/shop` | Nino | Mock shop, catalog, price editor |
 | `lib/watcher`, `app/api/watcher`, `scripts` | Nino | Standing-order watcher |
 | `lib/email`, `app/api/email` | Nino | Emails and signed action links |
