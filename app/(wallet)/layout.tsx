@@ -1,13 +1,17 @@
-import Link from "next/link";
+import { Noto_Sans_Georgian } from "next/font/google";
+import { WalletHeader } from "@/components/wallet-header";
+
+// Georgian letters: Geist has none, so the wallet uses Noto like the shop.
+const walletFont = Noto_Sans_Georgian({
+  subsets: ["georgian", "latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 export default function WalletLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div>
-      <nav className="flex gap-4 border-b px-6 py-3 text-sm">
-        <Link href="/">აქტივობა</Link>
-        <Link href="/orders">შეკვეთები</Link>
-        <Link href="/setup">ბარათი და მანდატი</Link>
-      </nav>
+    <div className={`${walletFont.className} min-h-screen bg-neutral-50 text-neutral-900`}>
+      <WalletHeader />
       {children}
     </div>
   );
