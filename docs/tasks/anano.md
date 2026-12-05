@@ -9,7 +9,7 @@ MCP server, agent, wallet site, design. Tick a box when its "done when" check pa
 **Order:** A1 → A2 → A4 first (they need only the stubs already on `main`). Build A5–A7
 against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
-**Status (Sat 5 Dec, main `260bd51`):** done A2, A3, A4, A6, A7 · partly A1 (deployed, connection check left), A5 (real Flitt left), A8 · not started A9 (waits for E4).
+**Status (Sat 5 Dec, main `260bd51`):** done A2, A3, A4, A6, A7, A8 · partly A1 (deployed, connection check left), A5 (real Flitt left) · not started A9 (waits for E4).
 
 ---
 
@@ -61,10 +61,10 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
 ## P1: these raise the score
 
-- [ ] **A8 · Visual polish and Georgian copy** · Needs: A5–A7
+- [x] **A8 · Visual polish and Georgian copy** · Needs: A5–A7
   Consistent layout, clear empty and error states, a "simulated shop" label on the shop pages.
   **Done when:** no raw error or English placeholder shows in the demo path.
-  Partly done (PR #18): shared wallet header, Georgian error and not-found pages, notice banner, "simulated shop" label. Left: a final pass over the whole demo path once A5 is complete.
+  ✅ PR #18 plus the final pass: Georgian empty and error states on every wallet screen (feed, budget, orders sidebar, orders), an honest agent-connection line, a light 404 page, and the "simulated shop" label and error states on the shop admin.
 
 - [ ] **A9 · Slide design pass** · Needs: E4
   **Done when:** the deck uses one template and includes the two architecture diagrams.

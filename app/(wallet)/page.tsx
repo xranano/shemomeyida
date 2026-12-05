@@ -6,7 +6,7 @@ import { formatGel } from "@/lib/money";
 import { shopName } from "@/lib/shop/shops";
 import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
 import { countAuditEntries, listActivity, type ActivityItem } from "./activity-data";
-import { requirePageUser } from "@/lib/auth";
+import { getAccountSummary, requirePageUser } from "@/lib/auth";
 import { listOrders, type OrderRow } from "./orders/data";
 
 export const dynamic = "force-dynamic";
@@ -145,19 +145,29 @@ function Check({ tone = "sky" }: { tone?: "sky" | "violet" }) {
 }
 
 export default async function ActivityPage() {
-  const { userId } = await requirePageUser();
+  const user = await requirePageUser();
+  const { userId } = user;
   let failed = false;
+  let mandateFailed = false;
+  let ordersFailed = false;
   // All in parallel: the feed refreshes every second and must show a purchase within 2 s.
-  const [items, mandate, budget, orders, auditCount] = await Promise.all([
+  const [items, mandate, budget, orders, auditCount, account] = await Promise.all([
     listActivity(userId).catch((e): ActivityItem[] => {
       console.error(e);
       failed = true;
       return [];
     }),
-    getActiveMandate(userId).catch(() => null),
+    getActiveMandate(userId).catch(() => {
+      mandateFailed = true;
+      return null;
+    }),
     getMandateBudget(userId).catch(() => null),
-    listOrders(userId).catch(() => [] as OrderRow[]),
+    listOrders(userId).catch((): OrderRow[] => {
+      ordersFailed = true;
+      return [];
+    }),
     countAuditEntries().catch(() => null),
+    getAccountSummary(user).catch(() => null),
   ]);
 
   const liveOrders = orders
@@ -180,7 +190,7 @@ export default async function ActivityPage() {
         <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-10 px-8 pb-16 pt-14">
           <div className="flex max-w-[680px] flex-[1_1_520px] flex-col gap-[18px]">
             <p className={`m-0 text-[15px] font-semibold ${mandate ? "text-violet" : "text-orange-ink"}`}>
-              {mandate ? "მანდატი აქტიურია" : "მანდატი არ გაქვს"}
+              {mandate ? "მანდატი აქტიურია" : mandateFailed ? "მანდატი ვერ ჩაიტვირთა" : "მანდატი არ გაქვს"}
             </p>
             <h1 className="m-0 text-[40px] font-bold leading-[1.2]">
               აგენტი ყიდულობს.
@@ -225,6 +235,11 @@ export default async function ActivityPage() {
               </div>
               <span className="text-sm text-faint">{mandate.allowed_shops.map(shopName).join(" · ")}</span>
             </div>
+          ) : mandate || mandateFailed ? (
+            <div role="alert" className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-7 text-white">
+              <span className="text-[15px] text-night-text">ბიუჯეტი</span>
+              <p className="m-0 text-lg leading-[1.5]">ბიუჯეტი ახლა ვერ ჩაიტვირთა. გვერდი თავად განახლდება რამდენიმე წამში.</p>
+            </div>
           ) : (
             <div className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-7 text-white">
               <span className="text-[15px] text-night-text">ბიუჯეტი</span>
@@ -248,7 +263,7 @@ export default async function ActivityPage() {
             </h2>
             <span className="inline-flex items-center gap-2 text-sm text-muted">
               <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-sky" />
-              ცოცხლად · ახლდება ყოველ 2 წამში
+              ცოცხლად · ახლდება ავტომატურად
             </span>
           </div>
 
@@ -259,6 +274,12 @@ export default async function ActivityPage() {
           ) : items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-field px-6 py-12 text-center text-[15px] text-muted">
               ჯერ არაფერი მომხდარა. როცა აგენტი რამეს იყიდის, აქ გამოჩნდება.
+              {!mandate && !mandateFailed && (
+                <>
+                  <br />
+                  დასაწყებად შეინახე ბარათი და მოაწერე ხელი მანდატს.
+                </>
+              )}
             </div>
           ) : (
             items.map((item) => <FeedItem key={item.id} item={item} />)
@@ -275,7 +296,11 @@ export default async function ActivityPage() {
                 ყველა →
               </Link>
             </div>
-            {liveOrders.length === 0 ? (
+            {ordersFailed ? (
+              <p role="alert" className="m-0 border-t border-line-soft pt-3.5 text-sm text-orange-ink">
+                ბრძანებები ვერ ჩაიტვირთა. ვცდით ხელახლა…
+              </p>
+            ) : liveOrders.length === 0 ? (
               <p className="m-0 border-t border-line-soft pt-3.5 text-sm text-muted">აქტიური ბრძანება ჯერ არ გაქვს.</p>
             ) : (
               liveOrders.map((o) => (
@@ -312,15 +337,19 @@ export default async function ActivityPage() {
               <Check />
               <span className="text-[15px] text-body">დღეს დაბლოკილია {blockedToday} საეჭვო ლისტინგი</span>
             </div>
-            <div className="flex items-center gap-3">
-              <span aria-hidden className="flex text-violet">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
-                </svg>
-              </span>
-              <span className="text-[15px] text-body">აგენტი დაკავშირებულია MCP-ით</span>
-            </div>
+            {account && (
+              <div className="flex items-center gap-3">
+                <span aria-hidden className={`flex ${account.has_mcp_secret ? "text-violet" : "text-faint"}`}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+                  </svg>
+                </span>
+                <span className="text-[15px] text-body">
+                  {account.has_mcp_secret ? "ჩატის აგენტი დაკავშირებულია" : "ჩატის აგენტი ჯერ არ არის დაკავშირებული"}
+                </span>
+              </div>
+            )}
           </section>
         </aside>
       </main>

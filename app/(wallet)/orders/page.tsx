@@ -189,7 +189,8 @@ export default async function OrdersPage({
   const { error, status: statusParam } = await searchParams;
   const [orders, budget] = await Promise.all([
     listOrders(userId),
-    getMandateBudget(userId).catch(() => null),
+    // undefined: the budget could not be read; null: there is no active mandate.
+    getMandateBudget(userId).catch(() => undefined),
   ]);
   const pending = orders.filter((o) => o.status === "pending_confirmation");
   const rest = orders.filter((o) => o.status !== "pending_confirmation");
@@ -222,15 +223,20 @@ export default async function OrdersPage({
         )}
       </div>
 
-      {error && (
-        <ErrorBanner title={(ERRORS[error] ?? ERRORS.db).title}>{(ERRORS[error] ?? ERRORS.db).text}</ErrorBanner>
-      )}
+      {error && ERRORS[error] && <ErrorBanner title={ERRORS[error].title}>{ERRORS[error].text}</ErrorBanner>}
 
       {orders.length === 0 ? (
-        <EmptyState title="ბრძანებები ჯერ არ არის">
-          სთხოვე აგენტს, მაგალითად: „იყიდე AirPods, როცა ფასი 450 ლარზე დაბლა ჩამოვა“. ბრძანება აქ გამოჩნდება
-          დასადასტურებლად.
-        </EmptyState>
+        budget === null ? (
+          <EmptyState title="ბრძანებები ჯერ არ არის" action={{ href: "/setup", label: "მანდატის ხელმოწერა" }}>
+            ბრძანება მანდატის შიგნით მოქმედებს. ჯერ შეინახე ბარათი და მოაწერე ხელი მანდატს, მერე სთხოვე აგენტს
+            ბრძანების შედგენა.
+          </EmptyState>
+        ) : (
+          <EmptyState title="ბრძანებები ჯერ არ არის">
+            სთხოვე აგენტს, მაგალითად: „იყიდე AirPods, როცა ფასი 450 ლარზე დაბლა ჩამოვა“. ბრძანება აქ გამოჩნდება
+            დასადასტურებლად.
+          </EmptyState>
+        )
       ) : (
         <>
           {pending.map((o) => (
@@ -275,6 +281,16 @@ export default async function OrdersPage({
                     </tr>
                   </thead>
                   <tbody className="[&>tr:last-child>td]:border-b-0">
+                    {shown.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className={`${CELL} px-6 text-center text-muted`}>
+                          ამ ფილტრით ბრძანება არ არის.{" "}
+                          <Link href="/orders" className="font-semibold text-violet no-underline hover:text-violet-hover">
+                            ყველას ნახვა
+                          </Link>
+                        </td>
+                      </tr>
+                    )}
                     {shown.map((o) => (
                       <tr key={o.id}>
                         <td className={`${CELL} px-6 font-semibold`}>{o.model}</td>
