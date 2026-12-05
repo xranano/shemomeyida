@@ -1,0 +1,2 @@
+-- Ujera (U1): demo user, a signed mandate and the catalog.
+-- Running it must give a clean demo state.

@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# შემომეყიდა · Shemomeyida
 
-## Getting Started
+Standing orders for AI agents. You set the limits and the condition once, and the
+agent buys inside them while you are away. GAIA National AI Hackathon, 5–6 December 2026.
 
-First, run the development server:
+**The model proposes, code decides:** every purchase — from chat or from a standing
+order — passes through one gateway (`lib/gateway`) that no prompt can change.
+
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env   # fill in values; never commit .env
+npm run dev            # http://localhost:3000
+npm run watcher        # in a second terminal: pings the watcher every 5 s
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run redteam`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js (App Router, TypeScript) · Tailwind · Supabase (Postgres + sign-in) ·
+MCP TypeScript SDK · Nodemailer (Gmail) · Flitt test mode (mock adapter by default) ·
+Vercel deploys `main`.
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+| Path | Owner | What |
+| --- | --- | --- |
+| `app/(wallet)` | Anano | Wallet: activity feed, sign-in, setup, standing orders |
+| `app/api/mcp`, `lib/mcp` | Anano | MCP server and the five tools |
+| `components` | Anano | Shared UI |
+| `lib/gateway`, `app/api/gateway` | Ilo | Purchase decision, checks, hash-chained audit log |
+| `lib/firewall`, `redteam` | Ilo | Injection screening, attack cases |
+| `lib/payments`, `app/api/payments` | Ujera | Payment adapter (mock, Flitt) |
+| `supabase`, `lib/db.ts`, `app/api/wallet` | Ujera | Schema, seed, wallet data routes |
+| `app/shop`, `app/api/shop` | Nino | Mock shop, catalog, price editor |
+| `lib/watcher`, `app/api/watcher`, `scripts` | Nino | Standing-order watcher |
+| `lib/email`, `app/api/email` | Nino | Emails and signed action links |
+| `docs` | Elene | Pitch, demo script |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`lib/contracts.ts` holds the shared types — everyone imports from it. Announce changes
+to it (or to the schema) before merging. `lib/fixtures.ts` holds stub products and a
+mandate so nobody waits for the database.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Working rules
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- One short branch per task (`a2-mcp-tools`), merge to `main` often.
+- Money is integer tetri (`43900` = 439.00 ₾). Use `lib/money.ts` to format.
+- Database access only from server routes with the service key.
+- The repo is public: never commit `.env`. `.env.example` lists names only.
