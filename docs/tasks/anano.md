@@ -9,7 +9,7 @@ MCP server, agent, wallet site, design. Tick a box when its "done when" check pa
 **Order:** A1 → A2 → A4 first (they need only the stubs already on `main`). Build A5–A7
 against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
-**Status (Sat 5 Dec, main `7b42f80`):** done A2, A4, A6, A7 · partly A1, A5, A8 · PR ready A3 (#16, waits for U3 #13) · not started A9.
+**Status (Sat 5 Dec, main `260bd51`):** done A2, A3, A4, A6, A7 · partly A1 (deployed, connection check left), A5 (real Flitt left), A8 · not started A9 (waits for E4).
 
 ---
 
@@ -19,7 +19,8 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   `app/api/mcp/route.ts` serving MCP over HTTP with one test tool. Identify the user by a per-user secret in the `Authorization: Bearer` header (never in the URL, issue #9).
   Demo agent: **Claude Code**. ✅ Works locally (`whoami` → `user-demo`).
   **Done when:** Claude Code connects to the deployed (Vercel) URL and lists the tool.
-  ⏳ Waiting for: the Vercel deploy with env vars set.
+  ✅ Deployed: `https://shemomeyida.vercel.app/api/mcp` answers, and a request without a key gets 401.
+  ⏳ Left: connect Claude Code to the deployed URL with a real secret and list the tools.
 
 - [x] **A2 · Tools: `search_products`, `buy_now`** · Needs: A1, S3 ✅
   `search_products` calls the shop catalog. `buy_now` calls `decide()` and returns the decision and the Georgian message.
@@ -42,14 +43,14 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   Sign-in; "save card" button that starts the provider flow (U2); mandate form (monthly limit, allowed shops, expiry) with a sign button.
   Stub until then: mock adapter that marks a fake card as saved.
   - [x] Save card: `/setup` shows the active card (masked) or a "ბარათის შენახვა" button that starts the adapter's card-save flow and returns to `/setup` with a success/error notice.
-  - [ ] Sign-in (Ilo).
-  - [x] Mandate form: monthly limit (GEL → tetri), allowed shops, expiry and a sign button, saved with U3's `createMandate`. The active mandate shows its limit, what's left this month, shops and expiry. Georgian errors for no card, bad limit, no shops and past expiry. User is still `user-demo`.
-  - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` and a public `APP_URL` (Vercel or a tunnel) so the callback arrives. Only the mock path is tested.
+  - [x] Sign-in (Ilo, #27 and #30): wallet pages need sign-in and use the signed-in user (`requirePageUser`).
+  - [x] Mandate form: monthly limit (GEL → tetri), allowed shops, expiry and a sign button, saved with U3's `createMandate`. The active mandate shows its limit, what's left this month, shops and expiry. Georgian errors for no card, bad limit, no shops and past expiry.
+  - [ ] Real Flitt checkout: untested. Needs `FLITT_MERCHANT_ID`, `FLITT_SECRET_KEY` set on Vercel; the public `APP_URL` is now `https://shemomeyida.vercel.app`, so the callback can arrive. Only the mock path is tested.
   **Done when:** a new user can save a card and sign a mandate.
 
 - [x] **A6 · Wallet: standing orders screen** · Needs: U3
   List with status; pause, resume and cancel buttons; confirm button for pending orders.
-  Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB (user still hard-coded to `user-demo` until U3).
+  Done: `app/(wallet)/orders/` — status-guarded server actions, verified in the browser against the DB, for the signed-in user.
   ✅ Follow-up after U3: the actions now use `transitionOrder(userId, id, action, "human")`. The action name is checked with U3's `transitionInput` zod enum. Pending orders get a cancel button ("უარყოფა"). `bad_transition`/`not_found` → `?error=stale`, anything else → `?error=db`.
   **Done when:** cancelling an order in the browser changes its status in the database.
 
