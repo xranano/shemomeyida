@@ -14,7 +14,8 @@
     "flitt:save-card": "tsx --env-file=.env scripts/flitt-save-card.ts",
     "flitt:charge-test": "tsx --env-file=.env scripts/flitt-charge-test.ts",
     "email:test": "tsx --env-file=.env scripts/email-test.ts",
-    "reset": "tsx --env-file=.env scripts/reset-demo.ts"
+    "reset": "tsx --env-file=.env scripts/reset-demo.ts",
+    "audit:verify": "tsx --env-file=.env lib/gateway/audit-verify.cli.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
