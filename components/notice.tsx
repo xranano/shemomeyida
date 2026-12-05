@@ -25,7 +25,7 @@ export function EmptyState({
       {action && (
         <Link
           href={action.href}
-          className="mt-5 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+          className="press mt-5 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
         >
           {action.label}
         </Link>
@@ -60,12 +60,12 @@ export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeH
           <button
             type="button"
             onClick={reset}
-            className="rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+            className="press rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
           >
             თავიდან ცდა
           </button>
         )}
-        <Link href={homeHref} className="rounded-md border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100">
+        <Link href={homeHref} className="press rounded-md border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100">
           მთავარ გვერდზე
         </Link>
       </div>
@@ -83,7 +83,7 @@ export function NotFoundPage({ homeHref = "/", homeLabel = "მთავარ �
       <p className="mt-2 text-neutral-500">ასეთი გვერდი არ არსებობს ან წაშლილია.</p>
       <Link
         href={homeHref}
-        className="mt-6 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+        className="press mt-6 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
       >
         {homeLabel}
       </Link>

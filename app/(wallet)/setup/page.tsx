@@ -1,6 +1,6 @@
 import { SHOPS } from "@/lib/shop/shops";
 import { getActiveMandate } from "@/lib/wallet/mandates";
-import { DEMO_USER_ID } from "../orders/data";
+import { requirePageUser } from "@/lib/auth";
 import { signMandateAction, startCardSaveAction } from "./actions";
 import { getSavedCard } from "./data";
 
@@ -90,7 +90,7 @@ function Step({ n, done, current, children }: { n: number; done: boolean; curren
   );
 }
 
-const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 focus-within:border-violet";
+const FIELD = "flex min-h-[52px] items-center rounded-xl border-[1.5px] border-field px-3.5 transition-colors duration-150 focus-within:border-violet";
 const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-lg font-semibold text-ink outline-none";
 
 export default async function SetupPage({
@@ -98,13 +98,13 @@ export default async function SetupPage({
 }: {
   searchParams: Promise<{ card?: string; mandate?: string }>;
 }) {
+  const { userId } = await requirePageUser();
   const { card: cardParam, mandate: mandateParam } = await searchParams;
   const cardNotice = cardParam ? CARD_NOTICES[cardParam] : undefined;
   const mandateNotice = mandateParam ? MANDATE_NOTICES[mandateParam] : undefined;
-  // TODO(U3): use the signed-in user instead of the demo user.
   const [card, mandate] = await Promise.all([
-    getSavedCard(DEMO_USER_ID),
-    getActiveMandate(DEMO_USER_ID).catch(() => null),
+    getSavedCard(userId),
+    getActiveMandate(userId).catch(() => null),
   ]);
 
   const limitValue = mandate ? String(mandate.monthly_limit / 100) : "1000";
@@ -158,7 +158,7 @@ export default async function SetupPage({
               <form action={startCardSaveAction}>
                 <button
                   type="submit"
-                  className="min-h-11 cursor-pointer rounded-xl border-[1.5px] border-field bg-white px-[18px] text-[15px] font-semibold text-ink hover:bg-surface"
+                  className="press min-h-11 cursor-pointer rounded-xl border-[1.5px] border-field bg-white px-[18px] text-[15px] font-semibold text-ink hover:bg-surface"
                 >
                   ბარათის შეცვლა
                 </button>
@@ -176,7 +176,7 @@ export default async function SetupPage({
               <form action={startCardSaveAction}>
                 <button
                   type="submit"
-                  className="min-h-11 cursor-pointer rounded-xl border-0 bg-violet px-[18px] text-[15px] font-semibold text-white hover:bg-violet-hover"
+                  className="press min-h-11 cursor-pointer rounded-xl border-0 bg-violet px-[18px] text-[15px] font-semibold text-white hover:bg-violet-hover"
                 >
                   ბარათის შენახვა
                 </button>
@@ -220,7 +220,7 @@ export default async function SetupPage({
                 {SHOPS.map((shop) => (
                   <label
                     key={shop.id}
-                    className="flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl px-3.5 text-body shadow-[inset_0_0_0_1.5px_var(--color-field)] has-[:checked]:font-semibold has-[:checked]:text-ink has-[:checked]:shadow-[inset_0_0_0_1.5px_var(--color-violet)]"
+                    className="flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl px-3.5 transition-[box-shadow,color] duration-150 text-body shadow-[inset_0_0_0_1.5px_var(--color-field)] has-[:checked]:font-semibold has-[:checked]:text-ink has-[:checked]:shadow-[inset_0_0_0_1.5px_var(--color-violet)]"
                   >
                     <input
                       type="checkbox"
@@ -254,7 +254,7 @@ export default async function SetupPage({
               <button
                 type="submit"
                 disabled={!card}
-                className="min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-[52px] cursor-pointer rounded-xl border-0 bg-violet px-7 text-base font-bold text-white hover:bg-violet-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {mandate ? "ახალი მანდატის ხელმოწერა" : "მანდატის ხელმოწერა"}
               </button>

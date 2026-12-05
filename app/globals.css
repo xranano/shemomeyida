@@ -60,3 +60,49 @@ body {
 .logo-font {
   font-family: var(--font-sonata), var(--font-mersad), serif;
 }
+
+/* Interaction polish (emil-design-eng): strong ease-out, press feedback, gentle entrances. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Anything pressable: colour changes ease, the press itself answers at once. */
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* A new activity row fades up a few pixels; rows already on screen keep their key and never replay it. */
+.feed-enter {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 240ms var(--ease-out),
+    background-color 600ms ease;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.wallet-font :focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  .feed-enter {
+    @starting-style {
+      transform: none;
+    }
+  }
+}

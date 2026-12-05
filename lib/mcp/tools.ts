@@ -1,11 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Product, PurchaseRequest } from "@/lib/contracts";
+import { notifyPurchase } from "@/lib/email/notify";
 import { screen } from "@/lib/firewall";
 import { decide } from "@/lib/gateway";
 import { formatGel } from "@/lib/money";
 import { searchProducts, ShopUnavailableError } from "@/lib/shops/client";
 import { SHOP_IDS } from "@/lib/shops/registry";
+import { registerOrderTools } from "./order-tools";
 
 // Anano (A2, A3): the five MCP tools the chat agent calls.
 // The agent never holds card data and cannot activate an order or create a mandate.
@@ -145,6 +147,7 @@ export function registerTools(server: McpServer): void {
       try {
         // TODO(A2/I2): switch to Ilo's processPurchase() (decide → charge → shop order → audit) when it exists.
         const result = await decide(request);
+        await notifyPurchase(request, result); // never throws: a failed email does not fail the purchase
         return ok({
           decision: result.decision,
           reason: result.reason,
@@ -159,4 +162,6 @@ export function registerTools(server: McpServer): void {
       }
     },
   );
+
+  registerOrderTools(server);
 }

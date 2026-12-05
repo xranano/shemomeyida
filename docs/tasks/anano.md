@@ -27,11 +27,11 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
   **Done when:** from chat, "find AirPods and buy them" returns a decision.
   ✅ Claude Code: search → buy_now → "approved" (stub gateway). Real denials arrive with Ilo's I1, without changes here.
 
-- [ ] **A3 · Tools: `create_standing_order`, `list_standing_orders`, `cancel_standing_order`** · Needs: A1, U3
+- [x] **A3 · Tools: `create_standing_order`, `list_standing_orders`, `cancel_standing_order`** · Needs: A1, U3
   `create_standing_order` saves the order as `pending_confirmation` and triggers the confirmation email (N5).
   Stub until then: write straight to the table, or to an in-memory list if U3 isn't ready.
   **Done when:** an order created in chat appears in the database as pending.
-  ⏳ Built in PR #16 (create, list, cancel incl. pending orders). Waiting for: Ujera's U3 PR #13, then merge #16. The confirmation email is a `TODO(N5)`.
+  ✅ Claude Code: create → pending_confirmation in Supabase → list → cancel, on U3's `lib/wallet` functions; refuses past/late deadlines and over-limit totals. Email waits for N5 (`TODO(N5)`).
 
 - [x] **A4 · Agent instructions** · Needs: A2
   Tool descriptions and server instructions in Georgian and English: always search before buying, never invent prices, explain denials to the user.

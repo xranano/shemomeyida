@@ -6,14 +6,15 @@ import { gelToTetri } from "@/lib/money";
 import { createMandate, createMandateInput } from "@/lib/wallet/mandates";
 import { WalletError } from "@/lib/wallet/errors";
 import { getPaymentAdapter } from "@/lib/payments/adapter";
-import { DEMO_USER_ID } from "../orders/data";
+import { requirePageUser } from "@/lib/auth";
 
 /** Starts the provider's card-save flow and sends the browser there. */
 export async function startCardSaveAction(): Promise<void> {
+  // A server action is a public POST endpoint: check sign-in here too, not only on the page.
+  const { userId } = await requirePageUser();
   let redirectUrl: string;
   try {
-    // TODO(U3): use the signed-in user instead of the demo user.
-    ({ redirectUrl } = await getPaymentAdapter().startCardSave(DEMO_USER_ID));
+    ({ redirectUrl } = await getPaymentAdapter().startCardSave(userId));
   } catch (error) {
     console.error("[setup] card save start failed", error instanceof Error ? error.message : "unknown");
     redirect("/setup?card=start_failed");
@@ -23,6 +24,7 @@ export async function startCardSaveAction(): Promise<void> {
 
 /** Signs a new mandate from the setup form. Human-only: this runs from the wallet page, never from the agent. */
 export async function signMandateAction(formData: FormData): Promise<void> {
+  const { userId } = await requirePageUser();
   const limitGel = Number(String(formData.get("limit") ?? "").replace(/[\s,]/g, ""));
   const expiry = String(formData.get("expiry") ?? "");
   const shops = formData.getAll("shops").map(String).filter(Boolean);
@@ -43,8 +45,7 @@ export async function signMandateAction(formData: FormData): Promise<void> {
 
   let outcome = "signed";
   try {
-    // TODO(U3): use the signed-in user instead of the demo user.
-    await createMandate(DEMO_USER_ID, parsed.data);
+    await createMandate(userId, parsed.data);
   } catch (error) {
     outcome = error instanceof WalletError && error.code === "no_card" ? "no_card" : "failed";
     console.error("[setup] mandate sign failed", error instanceof Error ? error.message : "unknown");
