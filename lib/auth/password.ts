@@ -58,7 +58,7 @@ const SignUpInput = z.object({ email, password: z.string().max(MAX_PASSWORD_LENG
 
 export type SignUpOutcome = { ok: true } | { ok: false; code: AuthFormCode };
 
-/** Validates the form, then creates the account and emails the 6-digit confirmation code (see emailCodes.ts). */
+/** Validates the form, then creates the account and emails the one-time confirmation code (see emailCodes.ts). */
 export async function signUp(input: unknown, deps: EmailCodeDeps): Promise<SignUpOutcome> {
   const parsed = SignUpInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_request" };

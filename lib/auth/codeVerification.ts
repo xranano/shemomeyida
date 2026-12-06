@@ -2,8 +2,8 @@ import { z } from "zod";
 import { email, MAX_PASSWORD_LENGTH, MIN_NEW_PASSWORD_LENGTH, type AuthFormCode } from "./password";
 import type { EmailCodeVerifier, PasswordUpdater } from "./ports";
 
-// The user types the 6-digit code from our email into the site (sign-up, or forgot password).
-// A 6-digit code can be guessed if nothing stops retries, so wrong codes per email are counted
+// The user types the one-time code (6 to 10 digits) from our email into the site (sign-up, or forgot password).
+// A short code can be guessed if nothing stops retries, so wrong codes per email are counted
 // and the email is locked for a while after a few (Supabase also limits verify calls per IP).
 
 export interface AttemptLimiter {
@@ -20,14 +20,17 @@ export interface CodeVerificationDeps {
 
 export type CodeResult = { ok: true } | { ok: false; code: AuthFormCode };
 
-/** Six digits; spaces the user typed (or pasted) are forgiven. */
-const sixDigits = z
+/**
+ * 6 to 10 digits: Supabase's "Email OTP Length" can be set anywhere in that range
+ * (our project currently sends 8). Spaces the user typed (or pasted) are forgiven.
+ */
+const emailCode = z
   .string()
   .transform((value) => value.replace(/\s+/g, ""))
-  .pipe(z.string().regex(/^\d{6}$/));
+  .pipe(z.string().regex(/^\d{6,10}$/));
 
-const SignUpCodeInput = z.object({ email, code: sixDigits });
-const ResetCodeInput = z.object({ email, code: sixDigits, password: z.string().max(MAX_PASSWORD_LENGTH) });
+const SignUpCodeInput = z.object({ email, code: emailCode });
+const ResetCodeInput = z.object({ email, code: emailCode, password: z.string().max(MAX_PASSWORD_LENGTH) });
 
 /** The sign-up code: confirms the email and signs the user in on this session. */
 export async function verifySignUpCode(input: unknown, deps: CodeVerificationDeps): Promise<CodeResult> {

@@ -40,7 +40,23 @@ test("a wrong sign-up code is refused", async () => {
   assert.deepEqual(await verifySignUpCode({ email: "nino@example.com", code: "000000" }, deps), { ok: false, code: "invalid_code" });
 });
 
-test("a code that isn't 6 digits is refused without asking the provider (spaces are forgiven)", async () => {
+test("an 8-digit code (Supabase's current length) is checked with the provider", async () => {
+  const { deps, checked } = fakes();
+
+  await verifySignUpCode({ email: "nino@example.com", code: "4829 1375" }, deps);
+
+  assert.deepEqual(checked, [{ email: "nino@example.com", code: "48291375", purpose: "signup" }]);
+});
+
+test("a code shorter than 6 or longer than 10 digits is refused without asking the provider", async () => {
+  const { deps, checked } = fakes();
+
+  assert.deepEqual(await verifySignUpCode({ email: "nino@example.com", code: "12345" }, deps), { ok: false, code: "invalid_code" });
+  assert.deepEqual(await verifySignUpCode({ email: "nino@example.com", code: "12345678901" }, deps), { ok: false, code: "invalid_code" });
+  assert.equal(checked.length, 0);
+});
+
+test("a code with letters is refused without asking the provider (spaces are forgiven)", async () => {
   const { deps, checked } = fakes();
 
   assert.deepEqual(await verifySignUpCode({ email: "nino@example.com", code: "12ab" }, deps), { ok: false, code: "invalid_code" });

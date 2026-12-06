@@ -13,7 +13,7 @@ const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-base tex
 export interface AuthField {
   name: string;
   label: string;
-  /** "code": the 6-digit email code (numeric keypad, and phones offer it from the email). */
+  /** "code": the one-time email code (6 to 10 digits) (numeric keypad, and phones offer it from the email). */
   type: "email" | "password" | "code";
   autoComplete: "email" | "current-password" | "new-password" | "one-time-code";
   placeholder?: string;
@@ -55,11 +55,11 @@ function Field({ field }: { field: AuthField }) {
           name={field.name}
           type={isCode || (isPassword && shown) ? "text" : field.type}
           inputMode={isCode ? "numeric" : undefined}
-          pattern={isCode ? "[0-9 ]{6,7}" : undefined}
+          pattern={isCode ? "[0-9 ]{6,12}" : undefined}
           autoComplete={field.autoComplete}
           placeholder={field.placeholder}
           required
-          maxLength={isCode ? 7 : isPassword ? 72 : 254}
+          maxLength={isCode ? 12 : isPassword ? 72 : 254}
           minLength={field.autoComplete === "new-password" ? 8 : undefined}
           className={isCode ? `${INPUT} text-xl tracking-[0.4em]` : INPUT}
         />

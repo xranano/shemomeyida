@@ -6,12 +6,12 @@ import { SignUpSteps } from "./sign-up-steps";
 
 export const dynamic = "force-dynamic";
 
-// Ilo (I9b): sign-up. The account works only after the 6-digit code from the email is typed in.
+// Ilo (I9b): sign-up. The account works only after the one-time code from the email is typed in.
 export default async function SignUpPage() {
   if (await getSessionUser().catch(() => null)) redirect("/");
 
   return (
-    <AuthShell title="შექმენი ანგარიში" subtitle="ერთი წუთი: ელფოსტა, პაროლი და 6-ნიშნა კოდი ფოსტიდან.">
+    <AuthShell title="შექმენი ანგარიში" subtitle="ერთი წუთი: ელფოსტა, პაროლი და ერთჯერადი კოდი ფოსტიდან.">
       <SignUpSteps />
       <AuthDivider />
       <p className="m-0 text-center text-[15px] text-muted">

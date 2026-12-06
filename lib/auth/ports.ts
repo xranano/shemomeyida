@@ -81,7 +81,7 @@ export interface PasswordUpdater {
 }
 
 /**
- * Creates the account (or finds it) and hands back the 6-digit email code instead of letting
+ * Creates the account (or finds it) and hands back the one-time email code instead of letting
  * Supabase send an email. We send it ourselves, so Supabase's mail limit and its redirect
  * settings (Site URL) don't matter.
  */

@@ -47,8 +47,8 @@ const MESSAGES_KA: Record<AuthFormCode | "auth_unavailable", string> = {
   auth_unavailable: "შესვლის შემოწმება ახლა ვერ ხერხდება. სცადე ცოტა ხანში.",
 };
 
-const CHECK_EMAIL_KA = "თუ ეს ელფოსტა ახალია, 6-ნიშნა კოდი გამოგიგზავნეთ. ჩაწერე ის ქვემოთ.";
-const RESET_SENT_KA = "თუ ამ ელფოსტით ანგარიში არსებობს, 6-ნიშნა კოდი გამოგიგზავნეთ. ჩაწერე ის ახალ პაროლთან ერთად.";
+const CHECK_EMAIL_KA = "თუ ეს ელფოსტა ახალია, ერთჯერადი კოდი გამოგიგზავნეთ. ჩაწერე ის ქვემოთ.";
+const RESET_SENT_KA = "თუ ამ ელფოსტით ანგარიში არსებობს, ერთჯერადი კოდი გამოგიგზავნეთ. ჩაწერე ის ახალ პაროლთან ერთად.";
 const PASSWORD_CHANGED_KA = "პაროლი შეიცვალა.";
 
 // One sign-up or reset email per address per minute (per server instance).
@@ -107,7 +107,7 @@ export async function signUpAction(_previous: AuthFormState, formData: FormData)
   });
 }
 
-/** Step 2 of sign-up: the 6-digit code from the email. A right code signs the user in. */
+/** Step 2 of sign-up: the one-time code from the email. A right code signs the user in. */
 export async function verifySignUpCodeAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const state = await whenAvailable("sign-up code", async () => {
     const input = { email: formData.get("email"), code: formData.get("code") };
@@ -130,7 +130,7 @@ export async function forgotPasswordAction(_previous: AuthFormState, formData: F
   });
 }
 
-/** Step 2 of forgot-password: the 6-digit code and the new password. Signs the user in. */
+/** Step 2 of forgot-password: the one-time code and the new password. Signs the user in. */
 export async function resetPasswordWithCodeAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const state = await whenAvailable("password reset", async () => {
     const input = { email: formData.get("email"), code: formData.get("code"), password: formData.get("password") };

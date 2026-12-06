@@ -3,7 +3,7 @@
 import { AuthForm, AuthNotice } from "@/components/auth-form";
 import { signUpAction, verifySignUpCodeAction } from "@/lib/auth/actions";
 
-// Ilo (I9b): sign-up in two steps on one page. 1: email + password, we email a 6-digit code.
+// Ilo (I9b): sign-up in two steps on one page. 1: email + password, we email a one-time code.
 // 2: the code; a right code confirms the email and signs the user in.
 export function SignUpSteps() {
   return (
@@ -34,7 +34,7 @@ export function SignUpSteps() {
                 label: "კოდი ელფოსტიდან",
                 type: "code",
                 autoComplete: "one-time-code",
-                placeholder: "000000",
+                placeholder: "00000000",
                 hint: `გაიგზავნა მისამართზე ${sent.email ?? ""}. არ მოვიდა? შეამოწმე სპამი.`,
               },
             ]}
