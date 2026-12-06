@@ -51,3 +51,12 @@ export const REASON_MESSAGES: Record<ReasonCode, ReasonMessage> = {
     en: "Too many purchase requests in a short time. Try again in a minute.",
   },
 };
+
+/** Told when the user didn't answer an approval request in time. */
+export function approvalExpiredMessage(ttlMs: number): ReasonMessage {
+  const hours = Math.round(ttlMs / (60 * 60 * 1000));
+  return {
+    ka: `დადასტურების ვადა ამოიწურა (${hours} საათი). თანხა არ ჩამოჭრილა.`,
+    en: `The approval expired after ${hours} hours. Nothing was charged.`,
+  };
+}

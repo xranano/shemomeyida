@@ -1,6 +1,8 @@
 import type { PurchaseRequest, PurchaseResult } from "@/lib/contracts";
 import { finishApproved, resultFromStored, takeOrderSlot, type PurchaseDeps, type StoredPurchase } from "./purchase";
 import { databasePurchaseDeps } from "./purchase.db";
+import { APPROVAL_TTL_MS } from "./limits";
+import { approvalExpiredMessage } from "./messages";
 
 // I4: a purchase inside the mandate but above the standing order's own limit is not bought and not
 // refused: the user decides. processPurchase() stores the request here; the user's answer comes
@@ -25,8 +27,6 @@ export interface ApprovalStore {
 }
 
 
-/** How long the user has to answer (Q28). */
-export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
 
 export class ApprovalNotFoundError extends Error {
   constructor() {
@@ -128,10 +128,7 @@ const REJECTED = {
   en: "You rejected the purchase. Nothing was charged.",
 };
 
-const EXPIRED = {
-  ka: "დადასტურების ვადა ამოიწურა (24 საათი). თანხა არ ჩამოჭრილა.",
-  en: "The approval expired after 24 hours. Nothing was charged.",
-};
+const EXPIRED = approvalExpiredMessage(APPROVAL_TTL_MS);
 
 function refusal(
   purchaseId: string,

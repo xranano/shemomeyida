@@ -1,17 +1,16 @@
 import { z } from "zod";
 import type { Principal } from "./currentUser";
 import { sendSignupCode, type EmailCodeDeps } from "./emailCodes";
+import { AUTH_LIMITS } from "./limits";
 import type { PasswordAuth, UserDirectory } from "./ports";
 
-/** bcrypt, which Supabase uses for passwords, only reads the first 72 bytes. */
-export const MAX_PASSWORD_LENGTH = 72;
+export const MAX_PASSWORD_LENGTH = AUTH_LIMITS.maxPasswordLength;
 
 export const email = z.string().trim().toLowerCase().pipe(z.email());
 
 const SignInInput = z.object({ email, password: z.string().min(1).max(MAX_PASSWORD_LENGTH) });
 
-/** Minimum length for new passwords (Supabase's default of 6 is too weak for a payment wallet). */
-export const MIN_NEW_PASSWORD_LENGTH = 8;
+export const MIN_NEW_PASSWORD_LENGTH = AUTH_LIMITS.minPasswordLength;
 
 export type AuthFormCode =
   | "invalid_request"
