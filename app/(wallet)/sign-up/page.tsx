@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AuthDivider, AuthShell } from "@/components/auth-form";
+import { getSessionUser } from "@/lib/auth";
+import { SignUpSteps } from "./sign-up-steps";
+
+export const dynamic = "force-dynamic";
+
+// Ilo (I9b): sign-up. The account works only after the 6-digit code from the email is typed in.
+export default async function SignUpPage() {
+  if (await getSessionUser().catch(() => null)) redirect("/");
+
+  return (
+    <AuthShell title="შექმენი ანგარიში" subtitle="ერთი წუთი: ელფოსტა, პაროლი და 6-ნიშნა კოდი ფოსტიდან.">
+      <SignUpSteps />
+      <AuthDivider />
+      <p className="m-0 text-center text-[15px] text-muted">
+        უკვე გაქვს ანგარიში?{" "}
+        <Link href="/sign-in" className="inline-block py-3 font-semibold text-violet-ink no-underline hover:underline">
+          შესვლა
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
