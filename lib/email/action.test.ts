@@ -171,3 +171,23 @@ test("an order link cannot touch a purchase and the other way round", async () =
   assert.deepEqual(calls.orders, []);
   assert.deepEqual(calls.resolve, []);
 });
+
+test("if the gateway failed after closing the approval, show its state and keep the link used", async () => {
+  let status: ApprovalView["status"] = "pending";
+  const { deps, used } = fakes({
+    findApproval: async () => ({ ...view, status }),
+    resolve: async () => {
+      status = "approved"; // closed, then something later failed
+      throw new Error("audit insert failed");
+    },
+  });
+  const page = await runAction(signToken("approve_purchase", "p1"), deps);
+  assert.equal(page.kind, "already");
+  assert.equal(used.size, 1);
+});
+
+test("a reject link that lost a race to an approval sends no receipt", async () => {
+  const { deps, calls } = fakes({ resolve: async () => approved });
+  await runAction(signToken("reject_purchase", "p1"), deps);
+  assert.equal(calls.notify, 0);
+});

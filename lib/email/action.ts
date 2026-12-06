@@ -91,7 +91,8 @@ export async function runAction(token: string | null, deps: ActionDeps, now = Da
   try {
     if (subject.type === "purchase") {
       const result = await deps.resolve(target_id, action === "approve_purchase" ? "approve" : "reject");
-      if (result.decision === "approved") await deps.notify(subject.view.request, result);
+      // Receipt only for the approve link: a reject link that lost a race to another answer sends nothing.
+      if (action === "approve_purchase" && result.decision === "approved") await deps.notify(subject.view.request, result);
       return { kind: "done", action, subject, result };
     }
     const order =
@@ -104,6 +105,11 @@ export async function runAction(token: string | null, deps: ActionDeps, now = Da
       return fresh ? { kind: "already", subject: fresh } : { kind: "invalid", status: 404 };
     }
     console.error(`email action failed: ${error instanceof Error ? error.message : error}`);
+    // The gateway may have moved part of the way (closed the approval, even charged) before it
+    // failed. If it no longer waits for an answer, show that state; only give the link back if
+    // nothing changed, so a retry can work.
+    const fresh = await findSubject(action, target_id, deps).catch(() => null);
+    if (fresh && !isOpen(action, fresh)) return { kind: "already", subject: fresh };
     await deps.releaseJti(jti).catch(() => undefined);
     return { kind: "error" };
   }
@@ -308,7 +314,7 @@ export function renderActionPage(page: ActionPage, walletUrl: string): { status:
           dot: ORANGE,
           status: "შეცდომა",
           title: "პასუხი ვერ ჩავწერეთ",
-          body: "არაფერი შეცვლილა და თანხა არ ჩამოჭრილა. სცადე ცოტა ხანში იგივე ბმულით.",
+          body: "შედეგი ვერ დავადასტურეთ. შეამოწმე საფულეში, რა მოხდა, და საჭიროების შემთხვევაში სცადე ცოტა ხანში იგივე ბმულით.",
           link,
         }),
       };
