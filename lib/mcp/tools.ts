@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { Product, PurchaseRequest } from "@/lib/contracts";
+import type { Product, PurchaseRequest, PurchaseResult } from "@/lib/contracts";
 import { notifyPurchase } from "@/lib/email/notify";
 import { screen } from "@/lib/firewall";
-import { decide } from "@/lib/gateway";
+import { processPurchase } from "@/lib/gateway/purchase";
 import { formatGel } from "@/lib/money";
 import { searchProducts, ShopUnavailableError } from "@/lib/shops/client";
 import { SHOP_IDS } from "@/lib/shops/registry";
@@ -66,7 +66,18 @@ function toListing(p: Product) {
   };
 }
 
-export function registerTools(server: McpServer): void {
+/** What buy_now calls. Tests pass fakes; the server uses the real gateway and email. */
+export interface BuyNowDeps {
+  purchase(request: PurchaseRequest): Promise<PurchaseResult>;
+  notify(request: PurchaseRequest, result: PurchaseResult): Promise<unknown>;
+}
+
+const defaultBuyNowDeps: BuyNowDeps = {
+  purchase: (request) => processPurchase(request),
+  notify: notifyPurchase,
+};
+
+export function registerTools(server: McpServer, deps: BuyNowDeps = defaultBuyNowDeps): void {
   // A1 test tool. Remove or keep as a health check once A2 lands.
   server.registerTool(
     "whoami",
@@ -145,9 +156,9 @@ export function registerTools(server: McpServer): void {
         claimed_total: expected_total,
       };
       try {
-        // TODO(A2/I2): switch to Ilo's processPurchase() (decide → charge → shop order → audit) when it exists.
-        const result = await decide(request);
-        await notifyPurchase(request, result); // never throws: a failed email does not fail the purchase
+        // decide → record → charge once → shop order → audit (Ilo's I2). Never decide() alone: it only answers.
+        const result = await deps.purchase(request);
+        await deps.notify(request, result); // never throws: a failed email does not fail the purchase
         return ok({
           decision: result.decision,
           reason: result.reason,
