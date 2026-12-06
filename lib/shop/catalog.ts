@@ -222,11 +222,10 @@ export async function resetCatalog(): Promise<void> {
     globalStore.__shopCatalog = freshStore();
     return;
   }
-  const { data: seed, error } = await db()
-    .from("seed_products")
-    .select("id, shop_id, name, model, condition, price, delivery_fee, currency, in_stock, description");
+  // Visibility comes from the seed too, like reset_demo(): trap listings (I6) stay hidden until N7 turns them on.
+  const { data: seed, error } = await db().from("seed_products").select(PRODUCT_COLUMNS);
   if (error) fail("seed_products", error);
-  const seedRows = (seed ?? []).map((row) => ({ ...row, visible: true }));
+  const seedRows = (seed ?? []) as ShopProduct[];
 
   const ids = seedRows.map((r) => r.id);
   const del = db().from("products").delete();
