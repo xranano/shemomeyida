@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthDivider, AuthForm, AuthNotice, AuthShell } from "@/components/auth-form";
 import { getSessionUser } from "@/lib/auth";
 import { signInAction } from "@/lib/auth/actions";
+import { safeConsentReturn } from "@/lib/mcp/oauth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,12 @@ const NOTICES: Record<string, { tone: "ok" | "error"; text: string }> = {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ confirmed?: string; error?: string }>;
+  searchParams: Promise<{ confirmed?: string; error?: string; next?: string }>;
 }) {
-  if (await getSessionUser().catch(() => null)) redirect("/");
-  const { confirmed, error } = await searchParams;
+  const { confirmed, error, next } = await searchParams;
+  // Anano (MCP OAuth): `next` only ever leads back to /oauth/consent (Claude's connector sign-in).
+  const returnTo = safeConsentReturn(next);
+  if (await getSessionUser().catch(() => null)) redirect(returnTo ?? "/");
   const notice = confirmed ? NOTICES.confirmed : error ? NOTICES[error] : undefined;
 
   return (
@@ -27,6 +30,7 @@ export default async function SignInPage({
       {notice && <AuthNotice tone={notice.tone}>{notice.text}</AuthNotice>}
       <AuthForm
         action={signInAction}
+        hidden={returnTo ? { next: returnTo } : undefined}
         submitLabel="შესვლა"
         fields={[
           { name: "email", label: "ელფოსტა", type: "email", autoComplete: "email", placeholder: "name@example.com" },
