@@ -11,11 +11,11 @@ interface ReasonMessage {
 
 export const REASON_MESSAGES: Record<ReasonCode, ReasonMessage> = {
   mandate_inactive: {
-    ka: "ყიდვა შეჩერდა: აქტიური მანდატი არ გაქვთ, ან მისი ვადა ამოიწურა.",
+    ka: "ყიდვა შეჩერდა: აქტიური მანდატი არ გაქვს, ან მისი ვადა ამოიწურა.",
     en: "Purchase stopped: there is no active mandate, or it has expired.",
   },
   shop_not_allowed: {
-    ka: "ყიდვა შეჩერდა: ეს მაღაზია არ არის თქვენს დაშვებულ მაღაზიებში.",
+    ka: "ყიდვა შეჩერდა: ეს მაღაზია არ არის შენს დაშვებულ მაღაზიებში.",
     en: "Purchase stopped: this shop is not on your list of allowed shops.",
   },
   wrong_product: {
@@ -39,11 +39,15 @@ export const REASON_MESSAGES: Record<ReasonCode, ReasonMessage> = {
     en: "Purchase stopped: the standing order's deadline or purchase count has run out.",
   },
   over_limit: {
-    ka: "თანხა აჭარბებს თქვენს მიერ დაშვებულ ლიმიტს.",
+    ka: "თანხა აჭარბებს შენ მიერ დაშვებულ ლიმიტს.",
     en: "The total is above the limit you set.",
   },
   payment_failed: {
     ka: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
     en: "The card could not be charged.",
+  },
+  rate_limited: {
+    ka: "ძალიან ბევრი მოთხოვნა ცოტა ხანში. სცადე ერთ წუთში.",
+    en: "Too many purchase requests in a short time. Try again in a minute.",
   },
 };

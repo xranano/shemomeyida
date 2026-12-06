@@ -1,15 +1,17 @@
 import type { Decision, PurchaseRequest, PurchaseResult, ReasonCode, Tetri } from "@/lib/contracts";
 import type { ChargeInput, ChargeResult } from "@/lib/payments/charge";
 import { createHash } from "node:crypto";
-import type { Assessment } from "./index";
+import type { Assessment, AssessOptions } from "./index";
 import { REASON_MESSAGES } from "./messages";
 import type { AuditEvent, AuditPayload } from "./audit";
 import { databasePurchaseDeps } from "./purchase.db";
+import type { ApprovalStore } from "./approval";
+import type { RateLimiter } from "./rateLimit";
 
 // processPurchase(): a decision becomes a purchase. Called by trusted server code only
 // (the MCP buy_now tool, the watcher, the signed-in purchase route): it trusts request.user_id.
 //
-//   decide → record the purchase → charge once → place the shop order → audit each step
+//   rate limit → decide → record the purchase → charge once → place the shop order → audit each step
 //
 // Retrying with the same request_id returns the first result and never charges again.
 
@@ -37,6 +39,8 @@ export interface PurchaseStore {
   /** "exists" when a row with this id is already there (a retry or a concurrent call). */
   insert(row: StoredPurchase): Promise<"inserted" | "exists">;
   setShopOrder(purchaseId: string, shopOrderId: string): Promise<void>;
+  /** Changes a purchase only if it is still in `fromStatus` (one atomic step). False otherwise. */
+  update(purchaseId: string, fromStatus: StoredPurchase["status"], changes: Partial<StoredPurchase>): Promise<boolean>;
 }
 
 export interface OrderSlots {
@@ -53,13 +57,16 @@ export interface ShopOrderPlacer {
 }
 
 export interface PurchaseDeps {
-  assess(request: PurchaseRequest): Promise<Assessment>;
+  assess(request: PurchaseRequest, options?: AssessOptions): Promise<Assessment>;
   purchases: PurchaseStore;
   orderSlots: OrderSlots;
   charge(input: ChargeInput): Promise<ChargeResult>;
   shop: ShopOrderPlacer;
+  approvals: ApprovalStore;
   /** Appends to the audit chain (I3). Returns false instead of throwing. */
   audit(event: AuditEvent, payload: AuditPayload): Promise<boolean>;
+  /** Purchase requests per user per minute (I8). */
+  rateLimiter: RateLimiter;
 }
 
 export async function processPurchase(
@@ -69,18 +76,39 @@ export async function processPurchase(
   const purchaseId = purchaseIdFor(request);
   const earlier = await deps.purchases.find(purchaseId, request.user_id);
   if (earlier) return finishApproved(earlier, deps);
+  if (!deps.rateLimiter.allow(request.user_id)) return rateLimited(request, deps);
 
   const assessment = await deps.assess(request);
   const result = await takeOrderSlot(request, assessment.result, deps);
   const row = purchaseRow(purchaseId, request, result, assessment.mandateId, assessment.productName);
-  if ((await record(row, deps)) === "exists") {
+  const recorded = await record(row, deps);
+  if (recorded === "exists") {
     // A concurrent call with the same request_id got there first: report what it did.
     const winner = await deps.purchases.find(purchaseId, request.user_id);
     if (winner) return resultFromStored(winner);
   }
   await deps.audit("decision", decisionPayload(row));
+  // Only refusals get this far unrecorded: there is no row to approve later or to point at.
+  if (recorded === "not_recorded") return { ...result, purchase_id: null };
+  if (result.decision === "needs_approval") await askUser(row, request, deps);
   if (result.decision !== "approved") return { ...result, purchase_id: purchaseId };
   return finishApproved(row, deps);
+}
+
+/** Stores what the user is asked to approve. The email with the links is sent by the caller (N5). */
+async function askUser(row: StoredPurchase, request: PurchaseRequest, deps: PurchaseDeps): Promise<void> {
+  await deps.approvals.create({ purchase_id: row.id, user_id: row.user_id, request });
+  await deps.audit("approval_requested", { purchase_id: row.id, user_id: row.user_id });
+}
+
+/**
+ * Too many requests from this user (I8). Nothing is assessed, charged or recorded in purchases
+ * (a flood shouldn't fill the table); only the audit chain notes it, with the user id alone.
+ */
+async function rateLimited(request: PurchaseRequest, deps: PurchaseDeps): Promise<PurchaseResult> {
+  await deps.audit("rate_limited", { user_id: request.user_id });
+  const message = REASON_MESSAGES.rate_limited;
+  return { decision: "denied", reason: "rate_limited", message_ka: message.ka, message_en: message.en, purchase_id: null, charged_total: null };
 }
 
 /**
@@ -105,7 +133,7 @@ async function record(row: StoredPurchase, deps: PurchaseDeps): Promise<"inserte
  * so two watcher ticks can't both buy. decide() runs first: it reads purchases_made before the claim.
  * Denied and needs_approval purchases take no slot, so there is nothing to give back.
  */
-async function takeOrderSlot(request: PurchaseRequest, result: PurchaseResult, deps: PurchaseDeps): Promise<PurchaseResult> {
+export async function takeOrderSlot(request: PurchaseRequest, result: PurchaseResult, deps: PurchaseDeps): Promise<PurchaseResult> {
   if (result.decision !== "approved" || !request.standing_order_id) return result;
   if (await deps.orderSlots.claim(request.standing_order_id)) return result;
   const message = REASON_MESSAGES.order_expired;
@@ -160,7 +188,7 @@ function purchaseRow(
  * Takes an approved purchase as far as it can go: charge (once), then the shop order.
  * Safe to call again for the same row: each step skips itself when it is already done.
  */
-async function finishApproved(row: StoredPurchase, deps: PurchaseDeps): Promise<PurchaseResult> {
+export async function finishApproved(row: StoredPurchase, deps: PurchaseDeps): Promise<PurchaseResult> {
   const ids = { purchase_id: row.id, user_id: row.user_id };
   let status = row.status;
   if (status === "approved") {
@@ -223,7 +251,7 @@ export function purchaseIdFor(request: PurchaseRequest): string {
 }
 
 /** What a purchase that already exists means for the caller. Never charges. */
-function resultFromStored(row: StoredPurchase): PurchaseResult {
+export function resultFromStored(row: StoredPurchase): PurchaseResult {
   const base = { purchase_id: row.id, message_ka: row.message_ka };
   switch (row.status) {
     case "charged":

@@ -37,7 +37,8 @@ export type ReasonCode =
   | "order_expired"
   | "out_of_stock"
   | "payment_failed"
-  | "mandate_inactive"; // I1: no mandate, or it is revoked or expired
+  | "mandate_inactive" // I1: no mandate, or it is revoked or expired
+  | "rate_limited"; // I8: too many purchase requests from this user in the last minute
 
 export interface PurchaseResult {
   decision: Decision;

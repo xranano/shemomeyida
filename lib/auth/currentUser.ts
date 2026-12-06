@@ -1,4 +1,4 @@
-import type { AuthProvider, UserDirectory } from "./ports";
+import type { AuthAccount, AuthProvider, SessionReader, UserDirectory } from "./ports";
 
 /** The signed-in wallet user making this request. */
 export interface Principal {
@@ -9,6 +9,8 @@ export interface Principal {
 export interface CurrentUserDeps {
   provider: AuthProvider;
   directory: UserDirectory;
+  /** Cookie session (wallet pages, forms). Optional: without it only Bearer tokens count. */
+  session?: SessionReader;
 }
 
 /** The Supabase access token from `Authorization: Bearer <token>`, or null. */
@@ -21,14 +23,24 @@ function readBearerToken(request: Request): string | null {
 /** Who is calling, or null for nobody. */
 export async function getCurrentUser(request: Request, deps: CurrentUserDeps): Promise<Principal | null> {
   const token = readBearerToken(request);
-  if (!token) return null;
+  // A Bearer header decides on its own: a bad token never falls back to the cookie.
+  const account: AuthAccount | null = token
+    ? await deps.provider.verifyAccessToken(token)
+    : ((await deps.session?.getSessionAccount()) ?? null);
+  return toPrincipal(account, deps.directory);
+}
 
-  const account = await deps.provider.verifyAccessToken(token);
+/** For wallet pages and server actions, which have no Request: the user behind the session cookie. */
+export async function getSessionUser(deps: { session: SessionReader; directory: UserDirectory }): Promise<Principal | null> {
+  return toPrincipal(await deps.session.getSessionAccount(), deps.directory);
+}
+
+async function toPrincipal(account: AuthAccount | null, directory: UserDirectory): Promise<Principal | null> {
   if (!account) return null;
   // Supabase also refuses to sign in unverified accounts; this is the second lock (decision 8).
   if (!account.emailConfirmed) return null;
 
-  const user = await deps.directory.findByAuthUserId(account.authUserId);
+  const user = await directory.findByAuthUserId(account.authUserId);
   if (!user) return null;
   return { userId: user.userId, email: user.email };
 }
