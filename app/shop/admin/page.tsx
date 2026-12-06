@@ -5,7 +5,7 @@ import { PriceEditor } from "./price-editor";
 
 export const dynamic = "force-dynamic";
 
-// Nino (N3, N7): live price editor and, later, trap switches. Password protected.
+// Nino (N3, N7): live price editor and trap switches. Password protected.
 export default async function ShopAdminPage() {
   if (!adminConfigured()) {
     return (
