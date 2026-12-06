@@ -2,7 +2,7 @@ import type { Decision, PurchaseRequest, PurchaseResult, ReasonCode, Tetri } fro
 import type { ChargeInput, ChargeResult } from "@/lib/payments/charge";
 import { createHash } from "node:crypto";
 import type { Assessment, AssessOptions } from "./index";
-import { REASON_MESSAGES } from "./messages";
+import { REASON_MESSAGES, SHOP_ORDER_PENDING } from "./messages";
 import type { AuditEvent, AuditPayload } from "./audit";
 import { databasePurchaseDeps } from "./purchase.db";
 import type { ApprovalStore } from "./approval";
@@ -222,8 +222,8 @@ async function shopOrderFailed(row: StoredPurchase, error: string, deps: Purchas
   return {
     decision: "approved",
     reason: null,
-    message_ka: "თანხა ჩამოიჭრა, მაგრამ მაღაზიამ შეკვეთა ვერ მიიღო. თანხას დაგიბრუნებთ ან შეკვეთას ხელით გავაფორმებთ.",
-    message_en: "The card was charged but the shop could not take the order. The money will be refunded or the order completed by hand.",
+    message_ka: SHOP_ORDER_PENDING.ka,
+    message_en: SHOP_ORDER_PENDING.en,
     purchase_id: row.id,
     charged_total: row.charged_total,
   };

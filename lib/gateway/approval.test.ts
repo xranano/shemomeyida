@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { processPurchase } from "./purchase";
 import { ApprovalNotFoundError, resolveApproval } from "./approval";
+import { approvalExpiredMessage } from "./messages";
 import { fakes } from "./testPurchaseFakes";
 import { anOrder, orderRequest } from "./testWorld";
 
@@ -114,4 +115,9 @@ test("if the purchase that needs approval couldn't be recorded, no orphan approv
   assert.equal(result.decision, "needs_approval");
   assert.equal(result.purchase_id, null, "there is no purchase row to point at");
   assert.equal(approvals.size, 0);
+});
+
+test("the expiry message says how long the user had", () => {
+  assert.match(approvalExpiredMessage(24 * 60 * 60 * 1000).ka, /24 საათი/);
+  assert.match(approvalExpiredMessage(48 * 60 * 60 * 1000).en, /48 hours/);
 });

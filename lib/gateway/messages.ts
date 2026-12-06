@@ -2,9 +2,10 @@ import type { ReasonCode } from "@/lib/contracts";
 
 // What the user (Georgian) and the agent (English) are told for each gateway reason.
 // The agent must repeat these, never invent its own explanation (task A4).
-// Georgian drafted by Ilo's agent: needs a native speaker's review (Q6).
+// Every gateway text lives in this file, so a native speaker can review them in one place (Q6).
+// Georgian drafted by Ilo's agent: needs that review.
 
-interface ReasonMessage {
+export interface ReasonMessage {
   ka: string;
   en: string;
 }
@@ -50,4 +51,25 @@ export const REASON_MESSAGES: Record<ReasonCode, ReasonMessage> = {
     ka: "ძალიან ბევრი მოთხოვნა ცოტა ხანში. სცადე ერთ წუთში.",
     en: "Too many purchase requests in a short time. Try again in a minute.",
   },
+};
+
+/** Told when the user didn't answer an approval request in time. */
+export function approvalExpiredMessage(ttlMs: number): ReasonMessage {
+  const hours = Math.round(ttlMs / (60 * 60 * 1000));
+  return {
+    ka: `დადასტურების ვადა ამოიწურა (${hours} საათი). თანხა არ ჩამოჭრილა.`,
+    en: `The approval expired after ${hours} hours. Nothing was charged.`,
+  };
+}
+
+/** The user rejected an approval request. */
+export const APPROVAL_REJECTED: ReasonMessage = {
+  ka: "ყიდვა უარყავით. თანხა არ ჩამოჭრილა.",
+  en: "You rejected the purchase. Nothing was charged.",
+};
+
+/** The card was charged but the shop refused the order; a person finishes it by hand (D2.7). */
+export const SHOP_ORDER_PENDING: ReasonMessage = {
+  ka: "თანხა ჩამოიჭრა, მაგრამ მაღაზიამ შეკვეთა ვერ მიიღო. თანხას დაგიბრუნებთ ან შეკვეთას ხელით გავაფორმებთ.",
+  en: "The card was charged but the shop could not take the order. The money will be refunded or the order completed by hand.",
 };

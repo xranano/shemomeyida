@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { AuthFormState } from "@/lib/auth/actions";
+import { AUTH_LIMITS } from "@/lib/auth/limits";
 
 // Ilo (I9b): the signed-out pages (sign-in, sign-up, forgot/reset password) and the profile's
 // password form. Same tokens as the rest of the wallet: night panel, violet actions.
@@ -59,8 +60,8 @@ function Field({ field }: { field: AuthField }) {
           autoComplete={field.autoComplete}
           placeholder={field.placeholder}
           required
-          maxLength={isCode ? 12 : isPassword ? 72 : 254}
-          minLength={field.autoComplete === "new-password" ? 8 : undefined}
+          maxLength={isCode ? 12 : isPassword ? AUTH_LIMITS.maxPasswordLength : 254}
+          minLength={field.autoComplete === "new-password" ? AUTH_LIMITS.minPasswordLength : undefined}
           className={isCode ? `${INPUT} text-xl tracking-[0.4em]` : INPUT}
         />
         {isPassword && <PasswordToggle shown={shown} onToggle={() => setShown((value) => !value)} />}

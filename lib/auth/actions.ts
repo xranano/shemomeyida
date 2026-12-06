@@ -7,6 +7,8 @@ import { supabaseCodeIssuer } from "./adminCodes";
 import { memoryAttemptLimiter, resetPasswordWithCode, verifySignUpCode } from "./codeVerification";
 import { dbUserDirectory } from "./directory";
 import { memoryThrottle, type EmailCodeDeps } from "./emailCodes";
+import { AUTH_LIMITS } from "./limits";
+import { AUTH_MESSAGES_KA } from "./messages";
 import { getSessionUser } from "./index";
 import { signIn, signUp, type AuthFormCode } from "./password";
 import { changePassword, requestPasswordReset } from "./passwordReset";
@@ -33,30 +35,14 @@ export type AuthFormState =
     }
   | null;
 
-// Georgian copy: to be checked by a native speaker. Informal register, like lib/wallet/errors.ts.
-const MESSAGES_KA: Record<AuthFormCode | "auth_unavailable", string> = {
-  invalid_request: "შეიყვანე სწორი ელფოსტა და პაროლი.",
-  invalid_credentials: "ელფოსტა ან პაროლი არასწორია.",
-  email_not_confirmed: "ჯერ დაადასტურე ელფოსტა: დარეგისტრირდი თავიდან და ჩაწერე კოდი, რომელსაც გამოგიგზავნით.",
-  account_not_ready: "ანგარიში ჯერ მზად არ არის. სცადე ცოტა ხანში.",
-  weak_password: "პაროლი მინიმუმ 8 სიმბოლო უნდა იყოს.",
-  rate_limited: "ძალიან ბევრი მცდელობაა. სცადე ცოტა ხანში.",
-  wrong_current_password: "ახლანდელი პაროლი არასწორია.",
-  same_password: "ახალი პაროლი ძველისგან უნდა განსხვავდებოდეს.",
-  invalid_code: "კოდი არასწორია ან ვადა გაუვიდა. შეამოწმე ფოსტა და სცადე თავიდან.",
-  too_many_attempts: "ძალიან ბევრი არასწორი კოდი. სცადე 15 წუთში.",
-  auth_unavailable: "შესვლის შემოწმება ახლა ვერ ხერხდება. სცადე ცოტა ხანში.",
-};
 
 const CHECK_EMAIL_KA = "თუ ეს ელფოსტა ახალია, ერთჯერადი კოდი გამოგიგზავნეთ. ჩაწერე ის ქვემოთ.";
 const RESET_SENT_KA = "თუ ამ ელფოსტით ანგარიში არსებობს, ერთჯერადი კოდი გამოგიგზავნეთ. ჩაწერე ის ახალ პაროლთან ერთად.";
 const PASSWORD_CHANGED_KA = "პაროლი შეიცვალა.";
 
-// One sign-up or reset email per address per minute (per server instance).
-const emailThrottle = memoryThrottle(60_000);
-
-// Five wrong codes per email lock that email's code checks for 15 minutes (per server instance).
-const codeAttempts = memoryAttemptLimiter({ maxFailures: 5, windowMs: 15 * 60_000 });
+// Both count per server instance (see limits.ts for the numbers).
+const emailThrottle = memoryThrottle(AUTH_LIMITS.emailResendMs);
+const codeAttempts = memoryAttemptLimiter({ maxFailures: AUTH_LIMITS.maxWrongCodes, windowMs: AUTH_LIMITS.codeLockMs });
 
 function emailCodeDeps(): EmailCodeDeps {
   return { codes: supabaseCodeIssuer(), mailer: gmailAuthMailer(), throttle: emailThrottle };
@@ -74,7 +60,7 @@ function typedEmail(formData: FormData): string {
 }
 
 function failed(code: AuthFormCode | "auth_unavailable"): AuthFormState {
-  return { ok: false, error: code, message_ka: MESSAGES_KA[code] };
+  return { ok: false, error: code, message_ka: AUTH_MESSAGES_KA[code] };
 }
 
 /** Turns a Supabase outage into a friendly form message. Anything else is a real bug and is rethrown. */
