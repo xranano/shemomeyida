@@ -4,7 +4,7 @@ import { AuthUnavailableError, type AuthCodeIssuer, type IssuedCode } from "./po
 
 /**
  * AuthCodeIssuer backed by Supabase's admin API (service key, server only).
- * generateLink creates the account when needed and returns the 6-digit email code (email_otp)
+ * generateLink creates the account when needed and returns the one-time email code (email_otp)
  * WITHOUT sending an email; lib/auth/mailer.ts sends it. We never use the link it also returns.
  */
 export function supabaseCodeIssuer(client: SupabaseClient = db()): AuthCodeIssuer {

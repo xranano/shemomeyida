@@ -3,7 +3,7 @@ import type { AuthCodeIssuer, AuthMailer, SendThrottle } from "./ports";
 
 /**
  * Sign-up confirmation and password-reset emails, sent by us instead of Supabase.
- * They carry a 6-digit code the user types into the site: no link, so no redirect settings
+ * They carry a one-time code the user types into the site: no link, so no redirect settings
  * can send anyone to the wrong address.
  *
  * Both answer the same way whether or not the account exists, so the forms can't be

@@ -3,7 +3,7 @@
 import { AuthForm, AuthNotice } from "@/components/auth-form";
 import { forgotPasswordAction, resetPasswordWithCodeAction } from "@/lib/auth/actions";
 
-// Ilo (I9b): forgot password in two steps on one page. 1: email, we email a 6-digit code.
+// Ilo (I9b): forgot password in two steps on one page. 1: email, we email a one-time code.
 // 2: the code and the new password together.
 export function ResetSteps() {
   return (
@@ -19,7 +19,7 @@ export function ResetSteps() {
             submitLabel="პაროლის შენახვა"
             hidden={{ email: sent.email ?? "" }}
             fields={[
-              { name: "code", label: "კოდი ელფოსტიდან", type: "code", autoComplete: "one-time-code", placeholder: "000000" },
+              { name: "code", label: "კოდი ელფოსტიდან", type: "code", autoComplete: "one-time-code", placeholder: "00000000" },
               {
                 name: "password",
                 label: "ახალი პაროლი",
