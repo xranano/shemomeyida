@@ -13,7 +13,6 @@ if (!to || !to.includes("@")) {
 const base = process.env.APP_URL ?? "http://localhost:3000";
 
 const messages = [
-  // Not sent by the app today (orders are confirmed in the wallet); here to preview the design.
   orderConfirmation({
     description: "იყიდე Logitech MX Master 3S, როცა ფასი 250 ლარზე ნაკლები იქნება, 20 დეკემბრამდე.",
     model: "MX Master 3S",

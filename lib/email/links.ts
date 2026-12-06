@@ -1,12 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 // Nino (N6): signed, expiring action links for emails. The token carries the
-// action, its target (a purchase id) and an expiry, plus a random jti so each
+// action, its target (a purchase or standing order id) and an expiry, plus a random jti so each
 // link can be used once: the action route inserts the jti into
 // used_action_links, and a unique violation means "already used".
 // Signed with ACTION_LINK_SECRET (HMAC-SHA256); a forged or edited token fails.
 
-export type LinkAction = "approve_purchase" | "reject_purchase";
+export type LinkAction = "approve_purchase" | "reject_purchase" | "confirm_order" | "cancel_order";
 
 export interface LinkPayload {
   action: LinkAction;

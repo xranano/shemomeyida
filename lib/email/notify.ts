@@ -1,10 +1,12 @@
 import type { PurchaseRequest, PurchaseResult, Tetri } from "@/lib/contracts";
 import { db } from "@/lib/db";
+import { APPROVAL_TTL_MS } from "@/lib/gateway/approval";
 import { getShopItem } from "@/lib/shop/catalog";
 import { shopName } from "@/lib/shop/shops";
 import { actionUrl, linksConfigured } from "./links";
 import { sendEmail, type SendResult } from "./send";
-import { approvalNeeded, purchaseDenied, purchaseMade, type EmailMessage } from "./templates";
+import type { StandingOrder } from "@/lib/contracts";
+import { approvalNeeded, orderConfirmation, purchaseDenied, purchaseMade, type EmailMessage } from "./templates";
 
 // Nino (N5): the one call that turns a gateway decision into an email.
 //
@@ -16,7 +18,10 @@ import { approvalNeeded, purchaseDenied, purchaseMade, type EmailMessage } from 
 // needs_approval -> "approval needed", with signed approve / reject links
 //
 // Call it exactly once per decision. Never throws; a failed email does not
-// fail the purchase. Order confirmation has no email: users confirm in the wallet.
+// fail the purchase.
+//
+// notifyOrderCreated(order) is the other email: "confirm your new standing order",
+// with signed confirm / cancel links (N6). Call it after the agent creates an order.
 // Extra details (card, mandate, order) are best effort: if one is missing the
 // row is left out, the email is still sent.
 
@@ -89,8 +94,8 @@ async function walletInfo(userId: string): Promise<WalletInfo> {
   }
 }
 
-/** Approve / reject links last 2 hours, as the email says. */
-const APPROVAL_TTL = 2 * 60 * 60;
+/** Approve / reject links last as long as the gateway waits for an answer (APPROVAL_TTL_MS, 24 h). */
+const APPROVAL_TTL = APPROVAL_TTL_MS / 1000;
 
 export type NotifyResult = SendResult | { ok: false; error: "no_email_address" | "nothing_to_send" };
 
@@ -154,6 +159,39 @@ export async function notifyPurchase(req: PurchaseRequest, result: PurchaseResul
   } catch (error) {
     const text = error instanceof Error ? error.message : "notify failed";
     console.error(`notifyPurchase: ${text}`);
+    return { ok: false, error: text } as NotifyResult;
+  }
+}
+
+/**
+ * "Confirm your new standing order": call once after the agent creates an order in
+ * pending_confirmation. The links confirm or cancel it (N6). Never throws.
+ */
+export async function notifyOrderCreated(order: StandingOrder): Promise<NotifyResult> {
+  try {
+    if (!linksConfigured()) return { ok: false, error: "nothing_to_send" };
+    const to = await emailFor(order.user_id);
+    if (!to) return { ok: false, error: "no_email_address" };
+    let shops: string[] = [];
+    if (usingDatabase()) {
+      const { data } = await db().from("mandates").select("allowed_shops").eq("id", order.mandate_id).maybeSingle();
+      shops = ((data?.allowed_shops as string[] | undefined) ?? []).map(shopName);
+    }
+    return await sendEmail(
+      to,
+      orderConfirmation({
+        description: order.description,
+        model: order.model,
+        max_total: order.max_total,
+        shop_names: shops,
+        deadline: order.deadline,
+        confirm_url: actionUrl("confirm_order", order.id),
+        not_me_url: actionUrl("cancel_order", order.id),
+      }),
+    );
+  } catch (error) {
+    const text = error instanceof Error ? error.message : "notify failed";
+    console.error(`notifyOrderCreated: ${text}`);
     return { ok: false, error: text } as NotifyResult;
   }
 }
