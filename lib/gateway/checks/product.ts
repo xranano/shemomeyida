@@ -9,3 +9,10 @@ export const productIsListed: Check = ({ product, request }) => {
 
 export const productIsInStock: Check = ({ product }) =>
   product?.in_stock ? null : deny("out_of_stock");
+
+/**
+ * Prices are tetri, so only GEL listings can be charged. The products table also allows only GEL;
+ * this check keeps a non-GEL listing from being charged as GEL if that rule is ever loosened.
+ */
+export const productIsInGel: Check = ({ product }) =>
+  product?.currency === "GEL" ? null : deny("wrong_product");

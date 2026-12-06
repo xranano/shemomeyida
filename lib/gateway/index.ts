@@ -4,7 +4,7 @@ import { databaseReaders } from "./readers.db";
 import { REASON_MESSAGES } from "./messages";
 import { catalogTotal, type Check, type PurchaseFacts, type Refusal } from "./checks/types";
 import { mandateIsActive, shopIsAllowed } from "./checks/mandate";
-import { productIsInStock, productIsListed } from "./checks/product";
+import { productIsInGel, productIsInStock, productIsListed } from "./checks/product";
 import { listingIsClean } from "./checks/firewall";
 import {
   isForStandingOrder,
@@ -19,6 +19,7 @@ const CHECKS: readonly Check[] = [
   mandateIsActive,
   shopIsAllowed,
   productIsListed,
+  productIsInGel,
   productIsInStock,
   listingIsClean,
   standingOrderIsActive,
