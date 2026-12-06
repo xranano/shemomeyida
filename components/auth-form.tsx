@@ -83,7 +83,7 @@ export function AuthForm({
   submitLabel: string;
   /** For "we sent you an email" forms: show only the message once it worked. */
   hideOnSuccess?: boolean;
-  /** Values sent along without a visible field (e.g. the email in the code step). */
+  /** Values sent along without a visible field (the email in the code step, sign-in's `next` back to /oauth/consent). */
   hidden?: Record<string, string>;
   /** Replaces the form once it worked: the next step of a two-step flow. */
   afterSuccess?: (state: Extract<NonNullable<AuthFormState>, { ok: true }>) => React.ReactNode;

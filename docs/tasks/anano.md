@@ -11,6 +11,31 @@ against the mock adapter while waiting for Ujera's U3/U4. Then A3, then A8–A9.
 
 **Status (Sat 5 Dec, main `260bd51`):** done A2, A3, A4, A6, A7, A8 · partly A1 (deployed, connection check left), A5 (real Flitt left) · not started A9 (waits for E4).
 
+## What's left from my side (Sun 6 Dec, main `7c170fc`)
+
+Since the status above: the wallet pages follow the design canvas (header, activity, orders, card + mandate), buttons have press feedback, and `buy_now` sends the purchase email (`notifyPurchase` after `decide()`).
+
+### Now, on local (`npm run dev`, http://localhost:3000)
+
+1. ✅ **Emails send from local (6 Dec):** with the Gmail settings in `.env`, `notifyPurchase` sent "purchase made", "purchase denied" and "approval needed", and all four sample emails (`npm run email:test`) arrived. Left: a real chat `buy_now` can only send "purchase made" until Ilo's I1 replaces the stub `decide()`; re-check denied and approval-needed then.
+2. **X1 on local (walked 6 Dec, blocked at the gateway):** chat tool `create_standing_order` → `pending_confirmation` ✅ · confirm (`transitionOrder … "human"`, the same call as the `/orders` button) → active with `confirmed_at` ✅ · tick at 304 ₾ buys nothing ✅ · price dropped to 245 + 5 ₾ → watcher fires once, does not re-fire ✅ · gateway answers `approved` but it is the stub `decide()`: no charge, no `purchases` row, `purchases_made` stays 0, so the feed shows nothing ❌. Needs Ilo's I1/I2 (`processPurchase`: decide → charge → shop order → record). Not tested by hand: clicking "დადასტურება" on `/orders` while signed in as the demo user.
+3. **A3 email TODO:** `lib/mcp/order-tools.ts:161` still says to send an order confirmation email, but Nino's `notify.ts` says orders are confirmed in the wallet with no email. Agree with Nino, then remove the TODO or add the email.
+4. **Not built from the design canvas yet:** the phone "confirm order" screen (opened from the email link), the mandate's categories (mandates have no category field), and the terms and privacy pages the sign-up checkbox mentions.
+5. **Approve/reject on the activity card:** the design has the buttons, but `app/api/email/action` (Nino's N6) still answers 501. Add the buttons once approving a purchase works.
+6. **Clean-up:** drop the stash "Anano A5 auth pages (superseded by I9b)" once Ilo's sign-in pages are confirmed (`git stash drop stash@{0}`); decide what the untracked `copy/` folder is; confirm the design fonts in `app/fonts/` may be shipped.
+
+### Later, on the server (needs the live Vercel site)
+
+7. **Get Vercel deploying again.** The live site stopped at about `06924fc`: Ilo's split-screen sign-in, Nino's emails and everything after are on `main` but not live. Ask the project owner to check Deployments (failed build or missing env var) and redeploy `main`.
+8. **Set the email variables on Vercel:** the same three as in `.env`, plus `APP_URL=https://shemomeyida.vercel.app` so email links point to the live site.
+9. **A1:** connect Claude Code to `https://shemomeyida.vercel.app/api/mcp` with a real secret and list the tools.
+10. **A5:** test real Flitt card saving once `FLITT_MERCHANT_ID` and `FLITT_SECRET_KEY` are on Vercel. Flitt's callback can't reach localhost, so this one needs the server.
+
+### Also
+
+11. **A9:** slide design pass, after E4.
+12. **Checkpoints:** X1 run-through, X2 (Sun 12:30), feature freeze X3 (Sun 15:00).
+
 ---
 
 ## P0: the demo fails without these

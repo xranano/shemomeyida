@@ -7,6 +7,11 @@ export interface AuthAccount {
   authUserId: string;
   email: string;
   emailConfirmed: boolean;
+  /**
+   * Set when the token was issued to an outside app through Supabase's OAuth server
+   * (Claude's connector, for example): the app's client id. Absent for the wallet's own sessions.
+   */
+  oauthClientId?: string | null;
 }
 
 export interface AuthProvider {
