@@ -20,7 +20,10 @@ export async function resolveCaller(request: Request, deps: CallerDeps): Promise
     return userId ? { userId, via: "mcp" } : null;
   }
 
-  const user = await getCurrentUser(request, deps);
+  // Browsers attach cookies to cross-site requests too, so a cookie only counts for a change
+  // when the request comes from our own origin (CSRF). Bearer tokens are never attached by the browser.
+  const sessionDeps = isSafeMethod(request) || isSameOrigin(request) ? deps : { ...deps, session: undefined };
+  const user = await getCurrentUser(request, sessionDeps);
   return user ? { userId: user.userId, via: "session" } : null;
 }
 
@@ -28,4 +31,19 @@ export async function resolveCaller(request: Request, deps: CallerDeps): Promise
 export function requireHuman(caller: Caller): Response | null {
   if (caller.via !== "mcp") return null;
   return Response.json({ error: "forbidden", message_ka: MESSAGES_KA.forbidden }, { status: 403 });
+}
+
+function isSafeMethod(request: Request): boolean {
+  return request.method === "GET" || request.method === "HEAD";
+}
+
+/** True only when the Origin header names this request's own host. A missing Origin is not trusted. */
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
 }

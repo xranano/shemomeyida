@@ -1,9 +1,6 @@
 import { db } from "@/lib/db";
 import type { StandingOrder } from "@/lib/contracts";
 
-// TODO(U3): replace with the signed-in user once wallet sign-in exists.
-export const DEMO_USER_ID = "user-demo";
-
 export type OrderRow = StandingOrder & {
   purchases_made: number;
   confirmed_at: string | null;

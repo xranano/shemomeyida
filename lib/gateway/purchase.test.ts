@@ -1,89 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PurchaseRequest } from "@/lib/contracts";
-import type { ChargeInput, ChargeResult } from "@/lib/payments/charge";
-import { assess } from "./index";
-import type { AuditPayload } from "./audit";
-import { processPurchase, type PurchaseDeps, type StoredPurchase } from "./purchase";
-import { createSlidingWindowLimiter, type RateLimiter } from "./rateLimit";
-import { anOrder, chatRequest, orderRequest, world } from "./testWorld";
-
-/** In-memory stand-ins for the database, the card charge and the shop. */
-function fakes(
-  options: {
-    worldData?: Parameters<typeof world>[0];
-    chargeFails?: boolean;
-    shopFails?: boolean;
-    slotsLeft?: number;
-    rateLimiter?: RateLimiter;
-  } = {},
-) {
-  const purchases = new Map<string, StoredPurchase>();
-  const charges: ChargeInput[] = [];
-  const shopOrders: string[] = [];
-  const audit: string[] = [];
-  const auditPayloads: AuditPayload[] = [];
-  let assessCalls = 0;
-  let slotsLeft = options.slotsLeft ?? 1;
-  const readers = world(options.worldData);
-
-  const deps: PurchaseDeps = {
-    assess: (request) => {
-      assessCalls += 1;
-      return assess(request, readers);
-    },
-    purchases: {
-      async find(id) {
-        return purchases.get(id) ?? null;
-      },
-      async insert(row) {
-        if (purchases.has(row.id)) return "exists";
-        purchases.set(row.id, { ...row });
-        return "inserted";
-      },
-      async setShopOrder(id, shopOrderId) {
-        purchases.get(id)!.shop_order_id = shopOrderId;
-      },
-    },
-    orderSlots: {
-      async claim() {
-        if (slotsLeft <= 0) return false;
-        slotsLeft -= 1;
-        return true;
-      },
-      async release() {
-        slotsLeft += 1;
-      },
-    },
-    async charge(input): Promise<ChargeResult> {
-      const row = purchases.get(input.purchaseId)!;
-      if (row.status !== "approved") return { ok: row.status === "charged" };
-      charges.push(input);
-      if (options.chargeFails) {
-        row.status = "failed";
-        return { ok: false, reason: "payment_failed", message_ka: "ბარათმა უარი თქვა.", error: "card_declined" };
-      }
-      row.status = "charged";
-      row.charged_total = input.amount;
-      return { ok: true, providerPaymentId: "pay-1" };
-    },
-    shop: {
-      async place(productId, purchaseId) {
-        if (options.shopFails) return { ok: false, error: "out_of_stock" };
-        shopOrders.push(`${productId}:${purchaseId}`);
-        return { ok: true, orderId: `shop-order-${shopOrders.length}` };
-      },
-    },
-    async audit(event, payload) {
-      audit.push(event);
-      auditPayloads.push(payload);
-      return true;
-    },
-    // Lets every request through unless a test brings its own limiter.
-    rateLimiter: options.rateLimiter ?? { allow: () => true },
-  };
-  return { deps, purchases, charges, shopOrders, audit, auditPayloads, assessCalls: () => assessCalls };
-}
+import { processPurchase } from "./purchase";
+import { fakes } from "./testPurchaseFakes";
+import { createSlidingWindowLimiter } from "./rateLimit";
+import { anOrder, chatRequest, orderRequest } from "./testWorld";
 
 test("an approved chat purchase is recorded, charged once at the catalog price, and ordered from the shop", async () => {
   const { deps, purchases, charges, shopOrders } = fakes();
