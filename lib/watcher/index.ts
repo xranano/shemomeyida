@@ -1,7 +1,7 @@
 import type { Decision, Product, PurchaseRequest, PurchaseResult, ReasonCode, Tetri } from "@/lib/contracts";
 import { notifyPurchase } from "@/lib/email/notify";
 import { processPurchase } from "@/lib/gateway/purchase";
-import { listProducts } from "@/lib/shop/catalog";
+import { listWatchProducts, type WatchProduct } from "@/lib/shop/catalog";
 import {
   loadLastAttempts,
   loadWatchableOrders,
@@ -17,8 +17,16 @@ import {
 // Condition: a visible, in-stock, new product with the order's model whose
 // price + delivery is at or below max_total. The cheapest such offer is chosen.
 //
+// Approval (I4): with nothing within the limit, the watcher also proposes the
+// cheapest offer up to 10% over max_total, but only if that product's price
+// changed after the order was confirmed. The gateway then asks the user
+// (needs_approval). A price that was already over the limit when the user
+// confirmed never asks: they set the limit knowing it.
+//
 // It never asks twice for the same thing:
-// - while the last attempt is still waiting (needs_approval, pending, charging)
+// - while the last attempt is still in flight (pending, charging)
+// - while an approval is waiting, except for an offer within the limit, which
+//   is bought (the old approval then fails the gateway's slot check)
 // - for the same product at the same total it already tried
 // A new price or a different product counts as a new offer.
 
@@ -34,7 +42,10 @@ export interface TickResult {
   }[];
 }
 
-const WAITING_STATUSES = new Set(["needs_approval", "pending", "charging"]);
+const IN_FLIGHT = new Set(["pending", "charging"]);
+
+/** How far over max_total an offer may be and still be proposed for approval. */
+export const APPROVAL_BAND = 0.1;
 
 function total(p: Product): Tetri {
   return p.price + p.delivery_fee;
@@ -44,31 +55,37 @@ function sameModel(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** The cheapest product that meets the order's condition, or null. */
-export function bestOffer(order: WatchedOrder, products: Product[]): Product | null {
-  const matches = products
-    .filter(
-      (p) =>
-        p.in_stock &&
-        p.condition === order.condition &&
-        sameModel(p.model, order.model) &&
-        total(p) <= order.max_total,
-    )
+function changedAfter(p: WatchProduct, iso: string | null): boolean {
+  if (!p.changed_at || !iso) return false;
+  return new Date(p.changed_at).getTime() > new Date(iso).getTime();
+}
+
+/**
+ * The cheapest product that meets the order's condition; else the cheapest one
+ * up to APPROVAL_BAND over the limit whose price changed after confirmation; else null.
+ */
+export function bestOffer(order: WatchedOrder, products: WatchProduct[]): WatchProduct | null {
+  const candidates = products
+    .filter((p) => p.in_stock && p.condition === order.condition && sameModel(p.model, order.model))
     .sort((a, b) => total(a) - total(b));
-  return matches[0] ?? null;
+  const within = candidates.find((p) => total(p) <= order.max_total);
+  if (within) return within;
+  const band = Math.floor(order.max_total * (1 + APPROVAL_BAND));
+  return candidates.find((p) => total(p) <= band && changedAfter(p, order.confirmed_at)) ?? null;
 }
 
 /** True when the watcher should not call the gateway for this offer again. */
-export function alreadyTried(offer: Product, last: LastAttempt | undefined): boolean {
+export function alreadyTried(offer: Product, last: LastAttempt | undefined, maxTotal = Infinity): boolean {
   if (!last) return false;
-  if (WAITING_STATUSES.has(last.status)) return true;
+  if (IN_FLIGHT.has(last.status)) return true;
+  if (last.status === "needs_approval") return total(offer) > maxTotal;
   return last.product_id === offer.id && last.total === total(offer);
 }
 
 /** What a tick reads and calls. Tests pass fakes; tick() uses the database, the gateway and email. */
 export interface WatcherDeps {
   loadOrders(): Promise<WatchedOrder[]>;
-  listProducts(): Promise<Product[]>;
+  listProducts(): Promise<WatchProduct[]>;
   loadLastAttempts(orderIds: string[]): Promise<Map<string, LastAttempt>>;
   purchase(request: PurchaseRequest): Promise<PurchaseResult>;
   notify(request: PurchaseRequest, result: PurchaseResult): Promise<unknown>;
@@ -77,7 +94,7 @@ export interface WatcherDeps {
 
 const defaultDeps: WatcherDeps = {
   loadOrders: () => loadWatchableOrders(),
-  listProducts: () => listProducts(),
+  listProducts: () => listWatchProducts(),
   loadLastAttempts,
   purchase: (request) => processPurchase(request),
   notify: notifyPurchase,
@@ -96,7 +113,7 @@ export async function runTick(deps: WatcherDeps = defaultDeps): Promise<TickResu
 
   for (const order of orders) {
     const offer = bestOffer(order, products);
-    if (!offer || alreadyTried(offer, lastAttempts.get(order.id))) continue;
+    if (!offer || alreadyTried(offer, lastAttempts.get(order.id), order.max_total)) continue;
 
     const request: PurchaseRequest = {
       user_id: order.user_id,

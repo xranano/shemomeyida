@@ -5,9 +5,6 @@ import { formatGel } from "@/lib/money";
 // (informal "შენ", status dot, one card). Each returns subject, HTML and a
 // plain-text version. Every inserted value is escaped: product names, shop
 // text and the user's own words are not trusted HTML.
-//
-// orderConfirmation exists for the design but is not sent today: users
-// confirm standing orders in the wallet.
 
 export type EmailKind =
   | "order_confirmation"
@@ -200,7 +197,7 @@ export interface OrderConfirmationInput {
   not_me_url: string;
 }
 
-/** 1 · A new standing order waits for confirmation. (Not sent today.) */
+/** 1 · A new standing order waits for confirmation (sent by notifyOrderCreated). */
 export function orderConfirmation(o: OrderConfirmationInput): EmailMessage {
   return build("order_confirmation", `დაადასტურე ახალი ბრძანება: ${o.model}`, {
     status: { color: "purple", text: "ელოდება შენს დადასტურებას" },
@@ -210,7 +207,7 @@ export function orderConfirmation(o: OrderConfirmationInput): EmailMessage {
     rows: [
       { label: "პროდუქტი", value: `${o.model}, ახალი` },
       { label: "მაქს. ჯამი, მიტანით", value: formatGel(o.max_total) },
-      { label: "მაღაზიები", value: o.shop_names.join(", ") },
+      ...(o.shop_names.length ? [{ label: "მაღაზიები", value: o.shop_names.join(", ") }] : []),
       { label: "ვადა", value: shortDate(o.deadline) },
     ],
     primary: { label: "ბრძანების დადასტურება", url: o.confirm_url },
@@ -329,7 +326,7 @@ export function approvalNeeded(o: ApprovalNeededInput): EmailMessage {
     ],
     primary: { label: "დადასტურება", url: o.approve_url },
     secondary: { label: "უარყოფა", url: o.reject_url },
-    footer: "თუ 2 საათში არ უპასუხებ, შესყიდვა არ მოხდება. ბმულები ერთჯერადია.",
+    footer: "თუ 24 საათში არ უპასუხებ, შესყიდვა არ მოხდება. ბმულები ერთჯერადია.",
   });
 }
 

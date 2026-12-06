@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { StandingOrder } from "@/lib/contracts";
+import { notifyOrderCreated } from "@/lib/email/notify";
 import { formatGel } from "@/lib/money";
 import { WalletError } from "@/lib/wallet/errors";
 import { getActiveMandate, getMandateBudget } from "@/lib/wallet/mandates";
@@ -158,7 +159,8 @@ export function registerOrderTools(server: McpServer): void {
           max_purchases,
         });
 
-        // TODO(N5): send the confirmation email for this order here (Nino's N5, with the signed N6 link).
+        // Nino (N5/N6): "confirm your new order" email with signed confirm / cancel links. Never throws.
+        await notifyOrderCreated(order);
 
         return ok({
           ok: true,
@@ -166,10 +168,10 @@ export function registerOrderTools(server: McpServer): void {
           next_step: "user_confirms_in_wallet",
           message_ka:
             `მუდმივი შეკვეთა შეიქმნა: ${order.model}, მაქსიმუმ ${formatGel(order.max_total)}. ` +
-            "ის აქტიური გახდება მხოლოდ მას შემდეგ, რაც საფულეში (შეკვეთების გვერდზე) დაადასტურებ.",
+            "ის აქტიური გახდება მხოლოდ მას შემდეგ, რაც დაადასტურებ: ელფოსტაში მოსული ბმულით ან საფულეში (შეკვეთების გვერდზე).",
           message_en:
             `Standing order created: ${order.model}, at most ${formatGel(order.max_total)}. ` +
-            "It becomes active only after you confirm it in the wallet (orders page). The agent cannot confirm it.",
+            "It becomes active only after you confirm it: with the link in the email we just sent, or in the wallet (orders page). The agent cannot confirm it.",
         });
       } catch (err) {
         if (err instanceof WalletError && err.code === "no_mandate") {
