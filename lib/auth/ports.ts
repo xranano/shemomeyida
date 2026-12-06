@@ -22,13 +22,11 @@ export type PasswordSignInResult =
   | { ok: true; account: AuthAccount }
   | { ok: false; reason: "invalid_credentials" | "email_not_confirmed" };
 
-export type SignUpResult = { ok: true } | { ok: false; reason: "weak_password" | "rate_limited" };
 
 /** Email + password sign-in that keeps the session in a cookie. Supabase hashes the password. */
 export interface PasswordAuth {
   signInWithPassword(email: string, password: string): Promise<PasswordSignInResult>;
   /** confirmUrl: where the verification email's link sends the user back to. */
-  signUp(email: string, password: string, confirmUrl: string): Promise<SignUpResult>;
   signOut(): Promise<void>;
 }
 
@@ -82,7 +80,38 @@ export interface PasswordUpdater {
   updatePassword(newPassword: string): Promise<PasswordUpdateResult>;
 }
 
-/** Emails a password-reset link. Says nothing about whether the email has an account. */
-export interface PasswordResetSender {
-  sendPasswordReset(email: string, redirectUrl: string): Promise<{ ok: true } | { ok: false; reason: "rate_limited" }>;
+/**
+ * Creates the account (or finds it) and hands back the 6-digit email code instead of letting
+ * Supabase send an email. We send it ourselves, so Supabase's mail limit and its redirect
+ * settings (Site URL) don't matter.
+ */
+export type IssuedCode =
+  | { ok: true; code: string }
+  | { ok: false; reason: "already_confirmed" | "unknown_user" | "weak_password" };
+
+export interface AuthCodeIssuer {
+  signupCode(email: string, password: string): Promise<IssuedCode>;
+  recoveryCode(email: string): Promise<IssuedCode>;
+}
+
+/** Sends the account emails. Throws AuthUnavailableError when the email can't be sent. */
+export interface AuthMailer {
+  sendSignupCode(email: string, code: string): Promise<void>;
+  sendPasswordResetCode(email: string, code: string): Promise<void>;
+}
+
+/** What a typed-in email code is for. */
+export type CodePurpose = "signup" | "recovery";
+
+/**
+ * Checks a typed-in email code with the provider. When it matches, the user is signed in on
+ * this session (cookie). False when the code is wrong, expired or already used.
+ */
+export interface EmailCodeVerifier {
+  verifyCode(email: string, code: string, purpose: CodePurpose): Promise<boolean>;
+}
+
+/** Says whether another email may go to this address now (stops inbox flooding). */
+export interface SendThrottle {
+  allow(key: string): boolean;
 }
