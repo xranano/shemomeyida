@@ -24,5 +24,10 @@ export async function orderAction(formData: FormData) {
   }
   revalidatePath("/orders");
   revalidatePath("/");
+  // The phone confirm screen (/orders/<id>) stays on its own page and shows the result there.
+  if (formData.get("from") === "detail") {
+    revalidatePath(`/orders/${parsed.data.id}`);
+    redirect(`/orders/${parsed.data.id}${error ? `?error=${error}` : ""}`);
+  }
   redirect(error ? `/orders?error=${error}` : "/orders");
 }

@@ -1,4 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { UrlElicitationRequiredError } from "@modelcontextprotocol/sdk/types.js";
+import { appBaseUrl } from "@/lib/shops/registry";
 import { z } from "zod";
 import type { StandingOrder } from "@/lib/contracts";
 import { notifyOrderCreated } from "@/lib/email/notify";
@@ -53,8 +55,30 @@ function toView(order: StandingOrder) {
   };
 }
 
+/** The phone confirm screen for this order. Confirming still needs the signed-in human there. */
+export function confirmUrl(orderId: string): string {
+  return `${appBaseUrl()}/orders/${encodeURIComponent(orderId)}`;
+}
+
+/**
+ * request_order_confirmation shows a button through MCP URL elicitation. Off for now: claude.ai may
+ * show the elicitation error as a failed tool call, and the plain `confirm_url` link works everywhere.
+ */
+const URL_ELICITATION = false;
+
 const DB_DOWN_KA = "საფულე ახლა მიუწვდომელია, სცადე ცოტა ხანში.";
 const DB_DOWN_EN = "The wallet is unavailable right now, try again in a moment.";
+
+/** wait_for_order_confirmation: poll every few seconds, give up well inside the route's maxDuration. */
+const WAIT_TIMEOUT_MS = 75_000;
+const WAIT_POLL_MS = 3_000;
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
 
 export function registerOrderTools(server: McpServer): void {
   server.registerTool(
@@ -62,11 +86,19 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "Create standing order",
       description:
+        "Use this whenever the user asks to buy something later or when the price drops (\"buy X when it is " +
+        "under Y lari\", \"by 31 December\"): the wallet itself watches prices and buys automatically. Never use " +
+        "reminders, scheduled tasks or your own price checks instead, and do not ask what to do when the price " +
+        "drops: buying is the point. " +
         "Set up a standing order for the connected user: the wallet buys `model` later, when a shop offers it " +
         "new with price + delivery at or below `max_total`, before `deadline`. Call search_products first and " +
         "copy `model` exactly as it appears there: the watcher matches on it, so a different spelling never fires. " +
         "Money is in tetri (integer, 45000 = 450.00 GEL). The order is saved as `pending_confirmation`: the user " +
         "must confirm it in the wallet (orders page) before it becomes active. You cannot confirm it. " +
+        "After a successful create, reply in at most three short lines: what will be bought and the limit, the " +
+        "deadline, and `confirm_url` as a markdown link (\"[დაადასტურე საფულეში](confirm_url)\"). Then call " +
+        "wait_for_order_confirmation to learn when it is active. Do not list the user's other orders unless " +
+        "they ask. " +
         "A refusal (`ok: false`) is a normal answer: explain `message_ka` to the user, do not retry with other values " +
         "unless the user asks. " +
         "მუდმივი შეკვეთის შექმნა: საფულე იყიდის პროდუქტს მოგვიანებით, როცა ფასი ზღვარს ქვემოთ ჩამოვა. " +
@@ -166,9 +198,11 @@ export function registerOrderTools(server: McpServer): void {
           ok: true,
           order: toView(order),
           next_step: "user_confirms_in_wallet",
+          // Give this to the user as a link: the phone confirm screen for this order.
+          confirm_url: confirmUrl(order.id),
           message_ka:
             `მუდმივი შეკვეთა შეიქმნა: ${order.model}, მაქსიმუმ ${formatGel(order.max_total)}. ` +
-            "ის აქტიური გახდება მხოლოდ მას შემდეგ, რაც დაადასტურებ: ელფოსტაში მოსული ბმულით ან საფულეში (შეკვეთების გვერდზე).",
+            "ის აქტიური გახდება მხოლოდ მას შემდეგ, რაც დაადასტურებ: ბმულით (confirm_url) ან ელფოსტაში მოსული ბმულით.",
           message_en:
             `Standing order created: ${order.model}, at most ${formatGel(order.max_total)}. ` +
             "It becomes active only after you confirm it: with the link in the email we just sent, or in the wallet (orders page). The agent cannot confirm it.",
@@ -221,6 +255,124 @@ export function registerOrderTools(server: McpServer): void {
         logFailure("list_standing_orders", err);
         return failure(DB_DOWN_KA, DB_DOWN_EN);
       }
+    },
+  );
+
+  if (URL_ELICITATION) server.registerTool(
+    "request_order_confirmation",
+    {
+      title: "Ask the user to confirm a standing order",
+      description:
+        "Show the user a button that opens the wallet on a pending standing order, where they confirm it " +
+        "themselves. Call it right after create_standing_order succeeds, with its `order_id`. It changes nothing: " +
+        "the order stays pending until the user clicks confirm in the wallet. If the app cannot show the button, " +
+        "give the user `confirm_url` as a link instead. " +
+        "მომხმარებელს აჩვენე ღილაკი, რომელიც საფულეში ბრძანების დასადასტურებლად გახსნის.",
+      inputSchema: {
+        order_id: z.string().trim().min(1).max(100).describe("`order_id` from create_standing_order"),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ order_id }, extra) => {
+      const userId = userIdFrom(extra);
+      let order: StandingOrder | undefined;
+      try {
+        order = (await listOrders(userId)).find((o) => o.id === order_id);
+      } catch (err) {
+        logFailure("request_order_confirmation", err);
+        return failure(DB_DOWN_KA, DB_DOWN_EN);
+      }
+      if (!order) {
+        // Also the answer for another user's order: never reveal that it exists.
+        return refusal("not_found", "ასეთი ბრძანება ვერ ვიპოვე.", "No such order was found.", { order_id });
+      }
+      if (order.status !== "pending_confirmation") {
+        return refusal(
+          "not_pending",
+          `ეს ბრძანება დადასტურებას აღარ ელოდება (სტატუსი: „${order.status}“).`,
+          `This order is not waiting for confirmation (status: "${order.status}").`,
+          { order: toView(order) },
+        );
+      }
+      // MCP URL elicitation (spec 2025-11-25): the app shows the user a button to open this URL; the model
+      // never sees or follows it. Sent as an error so it works on our stateless transport: no reply is awaited.
+      throw new UrlElicitationRequiredError([
+        {
+          mode: "url",
+          elicitationId: `confirm-${order.id}`,
+          url: confirmUrl(order.id),
+          message:
+            `დაადასტურე ბრძანება საფულეში: ${order.model}, მაქსიმუმ ${formatGel(order.max_total)}. ` +
+            `Confirm the standing order in your wallet: ${order.model}, at most ${formatGel(order.max_total)}.`,
+        },
+      ]);
+    },
+  );
+
+  server.registerTool(
+    "wait_for_order_confirmation",
+    {
+      title: "Wait for the user to confirm a standing order",
+      description:
+        "Wait up to about 75 seconds for the user to confirm a pending standing order in the wallet. " +
+        "Call it right after you give the user the confirm link (request_order_confirmation / `confirm_url`), " +
+        "with the same `order_id`. It returns as soon as the status changes: `confirmed: true` when the order is " +
+        "active, tell the user it is active. On `timed_out: true` the order is still pending: tell the user you " +
+        "are still waiting and they can confirm in the wallet any time; do not call it again in a loop unless " +
+        "the user asks. It only reads the status, it never confirms anything. " +
+        "დაელოდე, სანამ მომხმარებელი საფულეში ბრძანებას დაადასტურებს (მაქს. ~75 წამი).",
+      inputSchema: {
+        order_id: z.string().trim().min(1).max(100).describe("`order_id` from create_standing_order"),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ order_id }, extra) => {
+      const userId = userIdFrom(extra);
+      const deadline = Date.now() + WAIT_TIMEOUT_MS;
+      let order: StandingOrder | undefined;
+      for (;;) {
+        try {
+          order = (await listOrders(userId)).find((o) => o.id === order_id);
+        } catch (err) {
+          logFailure("wait_for_order_confirmation", err);
+          return failure(DB_DOWN_KA, DB_DOWN_EN);
+        }
+        if (!order) {
+          // Also the answer for another user's order: never reveal that it exists.
+          return refusal("not_found", "ასეთი ბრძანება ვერ ვიპოვე.", "No such order was found.", { order_id });
+        }
+        if (order.status !== "pending_confirmation") break;
+        if (Date.now() + WAIT_POLL_MS > deadline || extra.signal.aborted) {
+          return ok({
+            ok: true,
+            confirmed: false,
+            timed_out: true,
+            order: toView(order),
+            confirm_url: confirmUrl(order.id),
+            message_ka: "ბრძანება ჯერ ისევ დადასტურებას ელოდება. დაადასტურე საფულეში, როცა მოგიხერხდება.",
+            message_en: "The order is still waiting for confirmation. Confirm it in the wallet whenever you can.",
+          });
+        }
+        await sleep(WAIT_POLL_MS, extra.signal);
+      }
+      if (order.status === "active") {
+        return ok({
+          ok: true,
+          confirmed: true,
+          order: toView(order),
+          message_ka: `✅ მუდმივი შეკვეთა აქტიურია: ${order.model}, მაქსიმუმ ${formatGel(order.max_total)}.`,
+          message_en: `✅ The standing order is active: ${order.model}, at most ${formatGel(order.max_total)}.`,
+        });
+      }
+      // Cancelled (or otherwise moved on) instead of confirmed.
+      return ok({
+        ok: true,
+        confirmed: false,
+        timed_out: false,
+        order: toView(order),
+        message_ka: `ბრძანება არ გააქტიურდა (სტატუსი: „${order.status}“).`,
+        message_en: `The order was not activated (status: "${order.status}").`,
+      });
     },
   );
 
