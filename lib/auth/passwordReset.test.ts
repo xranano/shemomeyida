@@ -1,16 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changePassword, requestPasswordReset, setNewPassword } from "./passwordReset";
-import type { EmailLinkDeps } from "./emailLinks";
+import { changePassword, requestPasswordReset } from "./passwordReset";
+import type { EmailCodeDeps } from "./emailCodes";
 import type { PasswordAuth, PasswordUpdater, PasswordUpdateResult } from "./ports";
 
 function resetDeps() {
   const sent: string[] = [];
-  const deps: EmailLinkDeps = {
-    links: { signupLink: async () => ({ ok: true, tokenHash: "t" }), recoveryLink: async () => ({ ok: true, tokenHash: "t" }) },
-    mailer: { sendSignupConfirmation: async () => {}, sendPasswordReset: async (email) => void sent.push(email) },
+  const deps: EmailCodeDeps = {
+    codes: { signupCode: async () => ({ ok: true, code: "654321" }), recoveryCode: async () => ({ ok: true, code: "654321" }) },
+    mailer: { sendSignupCode: async () => {}, sendPasswordResetCode: async (email) => void sent.push(email) },
     throttle: { allow: () => true },
-    appUrl: "https://wallet.example",
   };
   return { deps, sent };
 }
@@ -34,7 +33,7 @@ const auth: Pick<PasswordAuth, "signInWithPassword"> = {
       : { ok: false, reason: "invalid_credentials" },
 };
 
-test("forgot-password normalises the email and sends the reset link", async () => {
+test("forgot-password normalises the email and sends the reset code", async () => {
   const { deps, sent } = resetDeps();
 
   const result = await requestPasswordReset({ email: " Nino@Example.com " }, deps);
@@ -50,24 +49,6 @@ test("forgot-password refuses a malformed email without sending anything", async
 
   assert.deepEqual(result, { ok: false, code: "invalid_request" });
   assert.equal(sent.length, 0);
-});
-
-test("setting a new password after a reset link refuses short passwords", async () => {
-  const { updater, updated } = fakeUpdater();
-
-  const result = await setNewPassword({ password: "short" }, { updater });
-
-  assert.deepEqual(result, { ok: false, code: "weak_password" });
-  assert.equal(updated.length, 0);
-});
-
-test("setting a new password after a reset link updates it", async () => {
-  const { updater, updated } = fakeUpdater();
-
-  const result = await setNewPassword({ password: "brand new password" }, { updater });
-
-  assert.deepEqual(result, { ok: true });
-  assert.deepEqual(updated, ["brand new password"]);
 });
 
 test("changing the password needs the current one; a wrong one changes nothing", async () => {

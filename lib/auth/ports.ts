@@ -81,22 +81,34 @@ export interface PasswordUpdater {
 }
 
 /**
- * Creates the account (or finds it) and hands back the email-link token instead of letting
- * Supabase send the email. We send it ourselves, so Supabase's mail limit doesn't apply.
+ * Creates the account (or finds it) and hands back the 6-digit email code instead of letting
+ * Supabase send an email. We send it ourselves, so Supabase's mail limit and its redirect
+ * settings (Site URL) don't matter.
  */
-export type IssuedLink =
-  | { ok: true; tokenHash: string }
+export type IssuedCode =
+  | { ok: true; code: string }
   | { ok: false; reason: "already_confirmed" | "unknown_user" | "weak_password" };
 
-export interface AuthLinkIssuer {
-  signupLink(email: string, password: string): Promise<IssuedLink>;
-  recoveryLink(email: string): Promise<IssuedLink>;
+export interface AuthCodeIssuer {
+  signupCode(email: string, password: string): Promise<IssuedCode>;
+  recoveryCode(email: string): Promise<IssuedCode>;
 }
 
 /** Sends the account emails. Throws AuthUnavailableError when the email can't be sent. */
 export interface AuthMailer {
-  sendSignupConfirmation(email: string, link: string): Promise<void>;
-  sendPasswordReset(email: string, link: string): Promise<void>;
+  sendSignupCode(email: string, code: string): Promise<void>;
+  sendPasswordResetCode(email: string, code: string): Promise<void>;
+}
+
+/** What a typed-in email code is for. */
+export type CodePurpose = "signup" | "recovery";
+
+/**
+ * Checks a typed-in email code with the provider. When it matches, the user is signed in on
+ * this session (cookie). False when the code is wrong, expired or already used.
+ */
+export interface EmailCodeVerifier {
+  verifyCode(email: string, code: string, purpose: CodePurpose): Promise<boolean>;
 }
 
 /** Says whether another email may go to this address now (stops inbox flooding). */

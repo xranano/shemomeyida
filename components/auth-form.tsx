@@ -13,8 +13,9 @@ const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-base tex
 export interface AuthField {
   name: string;
   label: string;
-  type: "email" | "password";
-  autoComplete: "email" | "current-password" | "new-password";
+  /** "code": the 6-digit email code (numeric keypad, and phones offer it from the email). */
+  type: "email" | "password" | "code";
+  autoComplete: "email" | "current-password" | "new-password" | "one-time-code";
   placeholder?: string;
   hint?: string;
 }
@@ -42,6 +43,7 @@ function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => v
 function Field({ field }: { field: AuthField }) {
   const [shown, setShown] = useState(false);
   const isPassword = field.type === "password";
+  const isCode = field.type === "code";
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={field.name} className="text-sm font-semibold text-ink">
@@ -51,13 +53,15 @@ function Field({ field }: { field: AuthField }) {
         <input
           id={field.name}
           name={field.name}
-          type={isPassword && shown ? "text" : field.type}
+          type={isCode || (isPassword && shown) ? "text" : field.type}
+          inputMode={isCode ? "numeric" : undefined}
+          pattern={isCode ? "[0-9 ]{6,7}" : undefined}
           autoComplete={field.autoComplete}
           placeholder={field.placeholder}
           required
-          maxLength={isPassword ? 72 : 254}
+          maxLength={isCode ? 7 : isPassword ? 72 : 254}
           minLength={field.autoComplete === "new-password" ? 8 : undefined}
-          className={INPUT}
+          className={isCode ? `${INPUT} text-xl tracking-[0.4em]` : INPUT}
         />
         {isPassword && <PasswordToggle shown={shown} onToggle={() => setShown((value) => !value)} />}
       </div>
@@ -71,14 +75,22 @@ export function AuthForm({
   fields,
   submitLabel,
   hideOnSuccess = false,
+  hidden = {},
+  afterSuccess,
 }: {
   action: AuthAction;
   fields: AuthField[];
   submitLabel: string;
   /** For "we sent you an email" forms: show only the message once it worked. */
   hideOnSuccess?: boolean;
+  /** Values sent along without a visible field (e.g. the email in the code step). */
+  hidden?: Record<string, string>;
+  /** Replaces the form once it worked: the next step of a two-step flow. */
+  afterSuccess?: (state: Extract<NonNullable<AuthFormState>, { ok: true }>) => React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+
+  if (state?.ok && afterSuccess) return <>{afterSuccess(state)}</>;
 
   if (state?.ok && hideOnSuccess) {
     return (
@@ -93,6 +105,9 @@ export function AuthForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {fields.map((field) => (
         <Field key={field.name} field={field} />
       ))}

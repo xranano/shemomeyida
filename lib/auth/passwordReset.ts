@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { email, MAX_PASSWORD_LENGTH, MIN_NEW_PASSWORD_LENGTH, type AuthFormCode } from "./password";
-import { sendRecoveryLink, type EmailLinkDeps } from "./emailLinks";
+import { sendRecoveryCode, type EmailCodeDeps } from "./emailCodes";
 import type { PasswordAuth, PasswordUpdater } from "./ports";
 
 export type PasswordFormResult = { ok: true } | { ok: false; code: AuthFormCode };
 
 const ResetRequestInput = z.object({ email });
 
-/** "Forgot password": emails a reset link. Same answer whether or not the email has an account. */
-export async function requestPasswordReset(input: unknown, deps: EmailLinkDeps): Promise<PasswordFormResult> {
+/** "Forgot password": emails a reset code. Same answer whether or not the email has an account. */
+export async function requestPasswordReset(input: unknown, deps: EmailCodeDeps): Promise<PasswordFormResult> {
   const parsed = ResetRequestInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_request" };
-  return sendRecoveryLink(parsed.data.email, deps);
+  return sendRecoveryCode(parsed.data.email, deps);
 }
 
 /** Checks a new password and asks the provider to set it. Short ones never reach the provider. */
@@ -22,11 +22,6 @@ async function updateTo(password: unknown, updater: PasswordUpdater): Promise<Pa
 
   const outcome = await updater.updatePassword(parsed.data);
   return outcome.ok ? { ok: true } : { ok: false, code: outcome.reason };
-}
-
-/** After a reset link: the link already signed the user in, so only the new password is asked. */
-export async function setNewPassword(input: { password: unknown }, deps: { updater: PasswordUpdater }) {
-  return updateTo(input.password, deps.updater);
 }
 
 /**

@@ -1,49 +1,40 @@
 import type { AuthFormCode } from "./password";
-import type { AuthLinkIssuer, AuthMailer, LinkPurpose, SendThrottle } from "./ports";
+import type { AuthCodeIssuer, AuthMailer, SendThrottle } from "./ports";
 
 /**
  * Sign-up confirmation and password-reset emails, sent by us instead of Supabase.
- * Supabase's built-in mailer allows only a few emails an hour, which broke sign-up.
+ * They carry a 6-digit code the user types into the site: no link, so no redirect settings
+ * can send anyone to the wrong address.
  *
  * Both answer the same way whether or not the account exists, so the forms can't be
  * used to find out who has an account.
  */
-export interface EmailLinkDeps {
-  links: AuthLinkIssuer;
+export interface EmailCodeDeps {
+  codes: AuthCodeIssuer;
   mailer: AuthMailer;
   throttle: SendThrottle;
-  /** Our own public URL (APP_URL). Links are built from it, never from the request. */
-  appUrl: string;
 }
 
-export type EmailLinkResult = { ok: true } | { ok: false; code: AuthFormCode };
+export type EmailCodeResult = { ok: true } | { ok: false; code: AuthFormCode };
 
-/** /api/auth/confirm checks the token and sends the user on to sign-in or /reset-password. */
-function confirmLink(appUrl: string, tokenHash: string, purpose: LinkPurpose): string {
-  const url = new URL("/api/auth/confirm", appUrl);
-  url.searchParams.set("token_hash", tokenHash);
-  url.searchParams.set("type", purpose);
-  return url.toString();
-}
-
-export async function sendSignupLink(email: string, password: string, deps: EmailLinkDeps): Promise<EmailLinkResult> {
+export async function sendSignupCode(email: string, password: string, deps: EmailCodeDeps): Promise<EmailCodeResult> {
   // Checked before anything else, so even "already confirmed" answers are rate limited the same way.
   if (!deps.throttle.allow(`signup:${email}`)) return { ok: false, code: "rate_limited" };
 
-  const issued = await deps.links.signupLink(email, password);
+  const issued = await deps.codes.signupCode(email, password);
   if (!issued.ok) return issued.reason === "weak_password" ? { ok: false, code: "weak_password" } : { ok: true };
 
-  await deps.mailer.sendSignupConfirmation(email, confirmLink(deps.appUrl, issued.tokenHash, "signup"));
+  await deps.mailer.sendSignupCode(email, issued.code);
   return { ok: true };
 }
 
-export async function sendRecoveryLink(email: string, deps: EmailLinkDeps): Promise<EmailLinkResult> {
+export async function sendRecoveryCode(email: string, deps: EmailCodeDeps): Promise<EmailCodeResult> {
   if (!deps.throttle.allow(`recovery:${email}`)) return { ok: false, code: "rate_limited" };
 
-  const issued = await deps.links.recoveryLink(email);
+  const issued = await deps.codes.recoveryCode(email);
   if (!issued.ok) return { ok: true };
 
-  await deps.mailer.sendPasswordReset(email, confirmLink(deps.appUrl, issued.tokenHash, "recovery"));
+  await deps.mailer.sendPasswordResetCode(email, issued.code);
   return { ok: true };
 }
 

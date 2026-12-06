@@ -335,23 +335,23 @@ export function approvalNeeded(o: ApprovalNeededInput): EmailMessage {
 // Sent by lib/auth instead of Supabase's mailer, which allows only a few emails an hour.
 
 /** 5 · Confirm a new account's email. */
-export function accountConfirmation(o: { confirm_url: string }): EmailMessage {
-  return build("account_confirmation", "დაადასტურე ელფოსტა: შემომეყიდა", {
+export function accountConfirmation(o: { code: string }): EmailMessage {
+  return build("account_confirmation", "შენი დადასტურების კოდი: შემომეყიდა", {
     status: { color: "purple", text: "ერთი ნაბიჯი დარჩა" },
     title: "დაადასტურე, რომ ეს შენი ელფოსტაა",
-    body: "ანგარიში შეიქმნა. შესასვლელად ჯერ დაადასტურე ელფოსტა ქვემოთ ღილაკით.",
-    primary: { label: "ელფოსტის დადასტურება", url: o.confirm_url },
-    footer: "თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ წაშალე ეს წერილი: ანგარიში დაუდასტურებელი დარჩება.",
+    body: "ანგარიში შეიქმნა. შესასვლელად ჩაწერე ეს კოდი საიტზე, რეგისტრაციის გვერდზე.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდს ნურავის გაუზიარებ. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ წაშალე ეს წერილი: ანგარიში დაუდასტურებელი დარჩება.",
   });
 }
 
 /** 6 · Reset a forgotten password. */
-export function passwordReset(o: { reset_url: string }): EmailMessage {
-  return build("password_reset", "პაროლის აღდგენა: შემომეყიდა", {
+export function passwordReset(o: { code: string }): EmailMessage {
+  return build("password_reset", "პაროლის აღდგენის კოდი: შემომეყიდა", {
     status: { color: "blue", text: "პაროლის აღდგენა" },
     title: "დააყენე ახალი პაროლი",
-    body: "ვიღაცამ (იმედია, შენ) პაროლის აღდგენა მოითხოვა. ახალი პაროლის დასაყენებლად დააჭირე ღილაკს.",
-    primary: { label: "ახალი პაროლის დაყენება", url: o.reset_url },
-    footer: "ბმული ერთჯერადია და მალე იწურება. თუ ეს შენ არ მოგითხოვია, წაშალე წერილი: პაროლი არ შეიცვლება.",
+    body: "ვიღაცამ (იმედია, შენ) პაროლის აღდგენა მოითხოვა. ჩაწერე ეს კოდი საიტზე ახალ პაროლთან ერთად.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდი ერთჯერადია და მალე იწურება. კოდს ნურავის გაუზიარებ. თუ ეს შენ არ მოგითხოვია, წაშალე წერილი: პაროლი არ შეიცვლება.",
   });
 }

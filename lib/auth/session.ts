@@ -4,13 +4,14 @@ import { cookies } from "next/headers";
 import {
   AuthUnavailableError,
   type AuthAccount,
+  type EmailCodeVerifier,
   type EmailConfirmer,
   type PasswordAuth,
   type PasswordUpdater,
   type SessionReader,
 } from "./ports";
 
-export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & PasswordUpdater;
+export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & EmailCodeVerifier & PasswordUpdater;
 
 /**
  * The browser's Supabase session, kept in HttpOnly cookies. The only file in lib/auth that
@@ -74,6 +75,14 @@ export async function cookieSession(): Promise<CookieSession> {
             });
       if (!error) return true;
       if (isClientError(error)) return false;
+      throw unavailable(error);
+    },
+
+    async verifyCode(email, code, purpose) {
+      // A matching code signs the user in on this session (the cookie is set here).
+      const { error } = await client.auth.verifyOtp({ email, token: code, type: purpose });
+      if (!error) return true;
+      if (isClientError(error)) return false; // wrong, expired or used code (and Supabase's own rate limit)
       throw unavailable(error);
     },
 

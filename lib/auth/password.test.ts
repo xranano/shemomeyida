@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { signIn, signUp } from "./password";
-import type { EmailLinkDeps } from "./emailLinks";
+import type { EmailCodeDeps } from "./emailCodes";
 import type { AuthAccount, PasswordAuth, PasswordSignInResult, UserDirectory } from "./ports";
 
 /** A fake password provider that records what it was asked. */
@@ -74,11 +74,10 @@ test("sign-in signs out and reports account_not_ready when the users row is miss
 /** Sign-up deps that record what would be emailed. */
 function signUpDeps() {
   const sent: string[] = [];
-  const deps: EmailLinkDeps = {
-    links: { signupLink: async () => ({ ok: true, tokenHash: "t1" }), recoveryLink: async () => ({ ok: true, tokenHash: "t1" }) },
-    mailer: { sendSignupConfirmation: async (email) => void sent.push(email), sendPasswordReset: async () => {} },
+  const deps: EmailCodeDeps = {
+    codes: { signupCode: async () => ({ ok: true, code: "123456" }), recoveryCode: async () => ({ ok: true, code: "123456" }) },
+    mailer: { sendSignupCode: async (email) => void sent.push(email), sendPasswordResetCode: async () => {} },
     throttle: { allow: () => true },
-    appUrl: "https://wallet.example",
   };
   return { deps, sent };
 }

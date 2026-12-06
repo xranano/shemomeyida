@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Principal } from "./currentUser";
-import { sendSignupLink, type EmailLinkDeps } from "./emailLinks";
+import { sendSignupCode, type EmailCodeDeps } from "./emailCodes";
 import type { PasswordAuth, UserDirectory } from "./ports";
 
 /** bcrypt, which Supabase uses for passwords, only reads the first 72 bytes. */
@@ -21,7 +21,9 @@ export type AuthFormCode =
   | "weak_password"
   | "rate_limited"
   | "wrong_current_password"
-  | "same_password";
+  | "same_password"
+  | "invalid_code"
+  | "too_many_attempts";
 
 export type SignInResult = { ok: true; user: Principal } | { ok: false; code: AuthFormCode };
 
@@ -56,11 +58,11 @@ const SignUpInput = z.object({ email, password: z.string().max(MAX_PASSWORD_LENG
 
 export type SignUpOutcome = { ok: true } | { ok: false; code: AuthFormCode };
 
-/** Validates the form, then creates the account and emails the confirmation link (see emailLinks.ts). */
-export async function signUp(input: unknown, deps: EmailLinkDeps): Promise<SignUpOutcome> {
+/** Validates the form, then creates the account and emails the 6-digit confirmation code (see emailCodes.ts). */
+export async function signUp(input: unknown, deps: EmailCodeDeps): Promise<SignUpOutcome> {
   const parsed = SignUpInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_request" };
   if (parsed.data.password.length < MIN_NEW_PASSWORD_LENGTH) return { ok: false, code: "weak_password" };
 
-  return sendSignupLink(parsed.data.email, parsed.data.password, deps);
+  return sendSignupCode(parsed.data.email, parsed.data.password, deps);
 }

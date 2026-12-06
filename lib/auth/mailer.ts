@@ -9,7 +9,7 @@ export function gmailAuthMailer(): AuthMailer {
     if (!result.ok) throw new AuthUnavailableError("auth email could not be sent");
   }
   return {
-    sendSignupConfirmation: (email, link) => send(email, accountConfirmation({ confirm_url: link })),
-    sendPasswordReset: (email, link) => send(email, passwordReset({ reset_url: link })),
+    sendSignupCode: (email, code) => send(email, accountConfirmation({ code })),
+    sendPasswordResetCode: (email, code) => send(email, passwordReset({ code })),
   };
 }
