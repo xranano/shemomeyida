@@ -7,6 +7,8 @@ import { createMcpServer } from "@/lib/mcp/server";
 // Anano (A1): MCP over Streamable HTTP. Stateless: one server and transport per request.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// wait_for_order_confirmation holds a request open for up to ~75 s.
+export const maxDuration = 120;
 
 async function handle(request: Request): Promise<Response> {
   let userId: string | null;

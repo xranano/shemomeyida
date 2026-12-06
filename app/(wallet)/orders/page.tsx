@@ -87,8 +87,10 @@ function PendingOrder({ order }: { order: OrderRow }) {
   ];
   return (
     <section
+      id={`order-${order.id}`}
       aria-labelledby={`pending-${order.id}`}
-      className="relative overflow-hidden rounded-3xl bg-night p-5 text-white sm:p-7 md:p-9"
+      // The chat's confirm link lands on /orders/<id>; /orders#order-<id> scrolls here and rings it.
+      className="relative scroll-mt-24 overflow-hidden rounded-3xl bg-night p-5 text-white target:ring-4 target:ring-violet sm:p-7 md:p-9"
     >
       <div className="relative flex flex-wrap items-stretch gap-6 md:gap-8">
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
@@ -99,7 +101,12 @@ function PendingOrder({ order }: { order: OrderRow }) {
             {order.model}
           </h2>
           <blockquote className="m-0 p-0 text-[17px] leading-[1.6] text-night-quote [overflow-wrap:anywhere] sm:text-[19px]">„{order.description}“</blockquote>
-          <span className="text-sm text-faint">შენი დავალება ჩატიდან · {clock.format(new Date(order.created_at))}</span>
+          <span className="text-sm text-faint">
+            შენი დავალება ჩატიდან · {clock.format(new Date(order.created_at))} ·{" "}
+            <Link href={`/orders/${order.id}`} className="text-lilac no-underline hover:underline">
+              ცალკე გახსნა
+            </Link>
+          </span>
         </div>
         <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-5">
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-6">
