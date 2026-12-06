@@ -4,14 +4,14 @@ import { cookies } from "next/headers";
 import {
   AuthUnavailableError,
   type AuthAccount,
+  type EmailCodeVerifier,
   type EmailConfirmer,
   type PasswordAuth,
-  type PasswordResetSender,
   type PasswordUpdater,
   type SessionReader,
 } from "./ports";
 
-export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & PasswordUpdater & PasswordResetSender;
+export type CookieSession = SessionReader & PasswordAuth & EmailConfirmer & EmailCodeVerifier & PasswordUpdater;
 
 /**
  * The browser's Supabase session, kept in HttpOnly cookies. The only file in lib/auth that
@@ -67,16 +67,6 @@ function sessionFrom(client: Awaited<ReturnType<typeof cookieClient>>): CookieSe
       return account ? { ok: true, account } : { ok: false, reason: "invalid_credentials" };
     },
 
-    async signUp(email, password, confirmUrl) {
-      const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: confirmUrl } });
-      if (!error) return { ok: true };
-      if (error.code === "weak_password") return { ok: false, reason: "weak_password" };
-      if (error.status === 429 || error.code?.startsWith("over_")) return { ok: false, reason: "rate_limited" };
-      // Never tell the form an email is taken: that would let anyone probe for accounts.
-      if (error.code === "user_already_exists" || error.code === "email_exists") return { ok: true };
-      throw unavailable(error);
-    },
-
     async signOut() {
       // Only this browser's session. Other devices stay signed in.
       await client.auth.signOut({ scope: "local" });
@@ -95,20 +85,19 @@ function sessionFrom(client: Awaited<ReturnType<typeof cookieClient>>): CookieSe
       throw unavailable(error);
     },
 
+    async verifyCode(email, code, purpose) {
+      // A matching code signs the user in on this session (the cookie is set here).
+      const { error } = await client.auth.verifyOtp({ email, token: code, type: purpose });
+      if (!error) return true;
+      if (isClientError(error)) return false; // wrong, expired or used code (and Supabase's own rate limit)
+      throw unavailable(error);
+    },
+
     async updatePassword(newPassword) {
       const { error } = await client.auth.updateUser({ password: newPassword });
       if (!error) return { ok: true };
       if (error.code === "same_password") return { ok: false, reason: "same_password" };
       if (error.code === "weak_password") return { ok: false, reason: "weak_password" };
-      throw unavailable(error);
-    },
-
-    async sendPasswordReset(email, redirectUrl) {
-      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
-      if (!error) return { ok: true };
-      if (error.status === 429 || error.code?.startsWith("over_")) return { ok: false, reason: "rate_limited" };
-      // Any other "client" error (for example an unknown email) still gets the generic answer.
-      if (isClientError(error)) return { ok: true };
       throw unavailable(error);
     },
   };

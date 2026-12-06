@@ -23,6 +23,7 @@ export interface PurchaseRequest {
   shop_id: string;
   product_id: string;
   claimed_total: Tetri; // logged only, never trusted
+  request_id?: string; // I2: idempotency key; the same key from the same user never charges twice
 }
 
 export type Decision = "approved" | "needs_approval" | "denied";
@@ -35,12 +36,15 @@ export type ReasonCode =
   | "order_not_confirmed"
   | "order_expired"
   | "out_of_stock"
-  | "payment_failed";
+  | "payment_failed"
+  | "mandate_inactive" // I1: no mandate, or it is revoked or expired
+  | "rate_limited"; // I8: too many purchase requests from this user in the last minute
 
 export interface PurchaseResult {
   decision: Decision;
   reason: ReasonCode | null;
   message_ka: string | null;
+  message_en: string | null; // I1: same message in English, so the agent never invents one
   purchase_id: string | null;
   charged_total: Tetri | null;
 }

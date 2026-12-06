@@ -1,6 +1,6 @@
-import type { Decision, Product, ReasonCode, Tetri } from "@/lib/contracts";
+import type { Decision, Product, PurchaseRequest, PurchaseResult, ReasonCode, Tetri } from "@/lib/contracts";
 import { notifyPurchase } from "@/lib/email/notify";
-import { decide } from "@/lib/gateway";
+import { processPurchase } from "@/lib/gateway/purchase";
 import { listProducts } from "@/lib/shop/catalog";
 import {
   loadLastAttempts,
@@ -65,32 +65,61 @@ export function alreadyTried(offer: Product, last: LastAttempt | undefined): boo
   return last.product_id === offer.id && last.total === total(offer);
 }
 
-async function runTick(): Promise<TickResult> {
-  const orders = await loadWatchableOrders();
+/** What a tick reads and calls. Tests pass fakes; tick() uses the database, the gateway and email. */
+export interface WatcherDeps {
+  loadOrders(): Promise<WatchedOrder[]>;
+  listProducts(): Promise<Product[]>;
+  loadLastAttempts(orderIds: string[]): Promise<Map<string, LastAttempt>>;
+  purchase(request: PurchaseRequest): Promise<PurchaseResult>;
+  notify(request: PurchaseRequest, result: PurchaseResult): Promise<unknown>;
+  recordAttempt(order: WatchedOrder, attempt: LastAttempt): Promise<void>;
+}
+
+const defaultDeps: WatcherDeps = {
+  loadOrders: () => loadWatchableOrders(),
+  listProducts: () => listProducts(),
+  loadLastAttempts,
+  purchase: (request) => processPurchase(request),
+  notify: notifyPurchase,
+  recordAttempt,
+};
+
+export async function runTick(deps: WatcherDeps = defaultDeps): Promise<TickResult> {
+  const orders = await deps.loadOrders();
   const result: TickResult = { checked: orders.length, fired: 0, results: [] };
   if (orders.length === 0) return result;
 
   const [products, lastAttempts] = await Promise.all([
-    listProducts(),
-    loadLastAttempts(orders.map((o) => o.id)),
+    deps.listProducts(),
+    deps.loadLastAttempts(orders.map((o) => o.id)),
   ]);
 
   for (const order of orders) {
     const offer = bestOffer(order, products);
     if (!offer || alreadyTried(offer, lastAttempts.get(order.id))) continue;
 
-    const request = {
+    const request: PurchaseRequest = {
       user_id: order.user_id,
-      source: "standing_order" as const,
+      source: "standing_order",
       standing_order_id: order.id,
       shop_id: offer.shop_id,
       product_id: offer.id,
       claimed_total: total(offer),
     };
-    // TODO(I2): switch to Ilo's processPurchase() and move notifyPurchase into it.
-    const decision = await decide(request);
-    await notifyPurchase(request, decision);
-    await recordAttempt(order, {
+    // decide → claim the order's slot → record → charge once → shop order → audit (Ilo's I2).
+    // One order failing must not stop the others: log it, and the next tick tries again.
+    let decision: PurchaseResult;
+    try {
+      decision = await deps.purchase(request);
+    } catch (error) {
+      console.error(
+        "[watcher] purchase_error",
+        JSON.stringify({ order_id: order.id, product_id: offer.id, error: error instanceof Error ? error.message : "unknown" }),
+      );
+      continue;
+    }
+    await deps.notify(request, decision);
+    await deps.recordAttempt(order, {
       product_id: offer.id,
       total: total(offer),
       decision: decision.decision,

@@ -9,7 +9,13 @@ import { formatGel } from "@/lib/money";
 // orderConfirmation exists for the design but is not sent today: users
 // confirm standing orders in the wallet.
 
-export type EmailKind = "order_confirmation" | "purchase_made" | "purchase_denied" | "approval_needed";
+export type EmailKind =
+  | "order_confirmation"
+  | "purchase_made"
+  | "purchase_denied"
+  | "approval_needed"
+  | "account_confirmation"
+  | "password_reset";
 
 export interface EmailMessage {
   kind: EmailKind;
@@ -20,14 +26,16 @@ export interface EmailMessage {
 
 /** A Georgian sentence for each gateway reason code. */
 export const REASON_KA: Record<ReasonCode, string> = {
-  over_limit: "თანხა აჭარბებს შენ მიერ დაშვებულ ლიმიტს.",
-  wrong_product: "პროდუქტი არ ემთხვევა ბრძანებაში მითითებულ მოდელს ან მდგომარეობას.",
-  shop_not_allowed: "ეს მაღაზია არ არის შენს დაშვებულ მაღაზიებში.",
+  over_limit: "თანხა აჭარბებს შენ მიერ განსაზღვრულ ლიმიტს.",
+  wrong_product: "პროდუქტის მოდელი ან მდგომარეობა არ შეესაბამება შენს შესყიდვის დავალებას.",
+  shop_not_allowed: "ეს მაღაზია არ შედის შენ მიერ ნებადართული მაღაზიების სიაში.",
   flagged_content: "პროდუქტის აღწერაში აგენტისთვის განკუთვნილი ინსტრუქცია აღმოჩნდა.",
-  order_not_confirmed: "ბრძანება ჯერ არ არის დადასტურებული.",
-  order_expired: "ბრძანების ვადა ამოიწურა.",
+  order_not_confirmed: "შესყიდვის დავალება ჯერ არ არის დადასტურებული.",
+  order_expired: "შესყიდვის დავალების ვადა ამოიწურა.",
   out_of_stock: "პროდუქტი აღარ არის მარაგში.",
   payment_failed: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
+  mandate_inactive: "აქტიური მანდატი არ გაქვს, ან მისი ვადა ამოიწურა.", // added by Ilo (I1)
+  rate_limited: "ძალიან ბევრი მოთხოვნა ცოტა ხანში. სცადე ერთ წუთში.", // added by Ilo (I8)
 };
 
 /** A short label for the status line. */
@@ -40,6 +48,8 @@ export const REASON_SHORT_KA: Record<ReasonCode, string> = {
   order_expired: "ვადაგასული ბრძანება",
   out_of_stock: "მარაგში არ არის",
   payment_failed: "გადახდა ვერ მოხერხდა",
+  mandate_inactive: "მანდატი არ არის აქტიური", // added by Ilo (I1)
+  rate_limited: "ძალიან ბევრი მოთხოვნა", // added by Ilo (I8)
 };
 
 // ------------------------------------------------------------------ helpers
@@ -320,5 +330,30 @@ export function approvalNeeded(o: ApprovalNeededInput): EmailMessage {
     primary: { label: "დადასტურება", url: o.approve_url },
     secondary: { label: "უარყოფა", url: o.reject_url },
     footer: "თუ 2 საათში არ უპასუხებ, შესყიდვა არ მოხდება. ბმულები ერთჯერადია.",
+  });
+}
+
+// ------------------------------------------------- account emails (Ilo, I9b)
+// Sent by lib/auth instead of Supabase's mailer, which allows only a few emails an hour.
+
+/** 5 · Confirm a new account's email. */
+export function accountConfirmation(o: { code: string }): EmailMessage {
+  return build("account_confirmation", "შენი დადასტურების კოდი: შემომეყიდა", {
+    status: { color: "purple", text: "ერთი ნაბიჯი დარჩა" },
+    title: "დაადასტურე, რომ ეს შენი ელფოსტაა",
+    body: "ანგარიში შეიქმნა. შესასვლელად ჩაწერე ეს კოდი საიტზე, რეგისტრაციის გვერდზე.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდს ნურავის გაუზიარებ. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ წაშალე ეს წერილი: ანგარიში დაუდასტურებელი დარჩება.",
+  });
+}
+
+/** 6 · Reset a forgotten password. */
+export function passwordReset(o: { code: string }): EmailMessage {
+  return build("password_reset", "პაროლის აღდგენის კოდი: შემომეყიდა", {
+    status: { color: "blue", text: "პაროლის აღდგენა" },
+    title: "დააყენე ახალი პაროლი",
+    body: "ვიღაცამ (იმედია, შენ) პაროლის აღდგენა მოითხოვა. ჩაწერე ეს კოდი საიტზე ახალ პაროლთან ერთად.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდი ერთჯერადია და მალე იწურება. კოდს ნურავის გაუზიარებ. თუ ეს შენ არ მოგითხოვია, წაშალე წერილი: პაროლი არ შეიცვლება.",
   });
 }

@@ -25,7 +25,7 @@ export function EmptyState({
       {action && (
         <Link
           href={action.href}
-          className="press mt-5 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+          className="press mt-5 inline-block rounded-md bg-violet px-4 py-3 text-sm md:py-2 font-medium text-white hover:bg-violet-hover"
         >
           {action.label}
         </Link>
@@ -49,23 +49,23 @@ export function ErrorBanner({ title, children }: { title?: string; children: Rea
 /** Full-page fallback for error.tsx boundaries. Never shows the raw error. */
 export function ErrorPage({ reset, homeHref = "/" }: { reset?: () => void; homeHref?: string }) {
   return (
-    <main className="mx-auto max-w-xl px-6 py-16 text-center">
+    <main className="mx-auto max-w-xl px-5 py-12 text-center sm:px-6 sm:py-16">
       <div className="text-5xl" aria-hidden>
         🔌
       </div>
-      <h1 className="mt-4 text-2xl font-semibold">რაღაც ვერ გამოვიდა</h1>
-      <p className="mt-2 text-neutral-500">მონაცემები ვერ ჩაიტვირთა. სცადე თავიდან რამდენიმე წამში.</p>
+      <h1 className="mt-4 text-2xl font-semibold">დაფიქსირდა შეცდომა</h1>
+      <p className="mt-2 text-neutral-500">მონაცემები ვერ ჩაიტვირთა. სცადე ხელახლა რამდენიმე წამში.</p>
       <div className="mt-6 flex justify-center gap-3">
         {reset && (
           <button
             type="button"
             onClick={reset}
-            className="press rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+            className="press rounded-md bg-violet px-4 py-3 text-sm md:py-2 font-medium text-white hover:bg-violet-hover"
           >
-            თავიდან ცდა
+            ხელახლა ცდა
           </button>
         )}
-        <Link href={homeHref} className="press rounded-md border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100">
+        <Link href={homeHref} className="press rounded-md border border-neutral-300 px-4 py-3 text-sm md:py-2 hover:bg-neutral-100">
           მთავარ გვერდზე
         </Link>
       </div>
@@ -85,7 +85,7 @@ export function NotFoundPage({
 }) {
   return (
     <main
-      className={`mx-auto px-6 py-16 text-center ${standalone ? "min-h-screen bg-white text-ink" : "max-w-xl"}`}
+      className={`mx-auto px-5 py-12 text-center sm:px-6 sm:py-16 ${standalone ? "min-h-screen bg-white text-ink" : "max-w-xl"}`}
     >
       <div className="text-5xl" aria-hidden>
         🔍
@@ -94,7 +94,7 @@ export function NotFoundPage({
       <p className="mt-2 text-neutral-500">ასეთი გვერდი არ არსებობს ან წაშლილია.</p>
       <Link
         href={homeHref}
-        className="press mt-6 inline-block rounded-md bg-violet px-4 py-2 text-sm font-medium text-white hover:bg-violet-hover"
+        className="press mt-6 inline-block rounded-md bg-violet px-4 py-3 text-sm md:py-2 font-medium text-white hover:bg-violet-hover"
       >
         {homeLabel}
       </Link>
