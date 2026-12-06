@@ -79,7 +79,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
     return (
       <article
         id={`activity-${item.id}`}
-        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-6 py-[22px] feed-enter"
+        className="mb-2 flex items-start gap-[18px] rounded-2xl border-[1.5px] border-violet bg-white px-4 py-[18px] sm:px-6 sm:py-[22px] feed-enter"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -87,7 +87,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
             <span className="text-[13px] text-muted">{meta}</span>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="m-0 text-lg font-semibold">{title}</h3>
+            <h3 className="m-0 min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{title}</h3>
             {item.amount !== null && (
               <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
             )}
@@ -114,7 +114,7 @@ function FeedItem({ item }: { item: ActivityItem }) {
           </span>
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="m-0 text-lg font-semibold">{title}</h3>
+          <h3 className="m-0 min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{title}</h3>
           {item.decision === "approved" && item.amount !== null && (
             <span className="text-xl font-bold tabular-nums">{formatGel(item.amount)}</span>
           )}
@@ -188,12 +188,12 @@ export default async function ActivityPage() {
       <NewRowHighlight ids={items.map((i) => i.id)} />
 
       <section className="relative overflow-hidden border-b border-line-soft bg-white text-ink">
-        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-10 px-8 pb-16 pt-14">
+        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-8 px-4 pb-10 pt-8 sm:px-5 md:gap-10 md:px-8 md:pb-16 md:pt-14">
           <div className="flex max-w-[680px] flex-[1_1_520px] flex-col gap-[18px]">
             <p className={`m-0 text-[15px] font-semibold ${mandate ? "text-violet" : "text-orange-ink"}`}>
               {mandate ? "შესყიდვების წესები აქტიურია" : mandateFailed ? "მანდატი ვერ ჩაიტვირთა" : "შესყიდვების წესები ჯერ არ გაგიაქტიურებია"}
             </p>
-            <h1 className="m-0 text-[40px] font-bold leading-[1.2]">
+            <h1 className="m-0 text-[30px] font-bold sm:text-[34px] md:text-[40px] leading-[1.2]">
               შენ ადგენ წესებს.
               <br />
               აგენტი შენ ნაცვლად ყიდულობს.
@@ -205,7 +205,7 @@ export default async function ActivityPage() {
           </div>
 
           {mandate && budget ? (
-            <div className="flex flex-[0_1_400px] flex-col gap-[18px] rounded-[20px] bg-night p-7 text-white">
+            <div className="flex flex-[0_1_400px] flex-col gap-[18px] rounded-[20px] bg-night p-5 text-white sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[15px] text-night-text">{month} ბიუჯეტი</span>
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-soft">
@@ -214,7 +214,7 @@ export default async function ActivityPage() {
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="text-[44px] font-bold tracking-[-0.02em] tabular-nums">{formatGel(budget.remaining)}</span>
+                <span className="text-[36px] font-bold sm:text-[44px] tracking-[-0.02em] tabular-nums">{formatGel(budget.remaining)}</span>
                 <span className="text-base text-faint">თვიური ლიმიტი: {gelPlain(budget.monthly_limit)}</span>
               </div>
               <div
@@ -237,12 +237,12 @@ export default async function ActivityPage() {
               <span className="text-sm text-faint">{mandate.allowed_shops.map(shopName).join(" · ")}</span>
             </div>
           ) : mandate || mandateFailed ? (
-            <div role="alert" className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-7 text-white">
+            <div role="alert" className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-5 text-white sm:p-7">
               <span className="text-[15px] text-night-text">ბიუჯეტი</span>
               <p className="m-0 text-lg leading-[1.5]">ბიუჯეტი ახლა ვერ ჩაიტვირთა. გვერდი თავად განახლდება რამდენიმე წამში.</p>
             </div>
           ) : (
-            <div className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-7 text-white">
+            <div className="flex flex-[0_1_400px] flex-col gap-4 rounded-[20px] bg-night p-5 text-white sm:p-7">
               <span className="text-[15px] text-night-text">შენი ბიუჯეტი</span>
               <p className="m-0 text-lg leading-[1.5]">განსაზღვრე ბიუჯეტი და შესყიდვების წესები, რომ აგენტმა შენ ნაცვლად შეძლოს სასურველი პროდუქტების შეძენა.</p>
               <Link
@@ -256,7 +256,7 @@ export default async function ActivityPage() {
         </div>
       </section>
 
-      <main className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-8 px-8 pb-[72px] pt-10">
+      <main className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-8 px-4 pb-14 pt-8 sm:px-5 md:px-8 md:pb-[72px] md:pt-10">
         <section aria-labelledby="feed-h" className="flex min-w-0 flex-[999_1_560px] flex-col">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="feed-h" className="m-0 text-[26px] font-bold">
@@ -288,12 +288,12 @@ export default async function ActivityPage() {
         </section>
 
         <aside className="flex flex-[1_1_320px] flex-col gap-5">
-          <section aria-labelledby="ord-h" className="flex flex-col gap-4 rounded-[18px] border border-line bg-white p-6">
-            <div className="flex items-center justify-between">
+          <section aria-labelledby="ord-h" className="flex flex-col gap-4 rounded-[18px] border border-line bg-white p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
               <h2 id="ord-h" className="m-0 text-lg font-bold">
                 შესყიდვის დავალებები
               </h2>
-              <Link href="/orders" className="py-2.5 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
+              <Link href="/orders" className="shrink-0 whitespace-nowrap py-2.5 text-sm font-semibold text-violet no-underline transition-colors duration-150 hover:text-violet-hover">
                 ყველას ნახვა →
               </Link>
             </div>
@@ -324,7 +324,7 @@ export default async function ActivityPage() {
             )}
           </section>
 
-          <section aria-labelledby="sec-h" className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-white p-6">
+          <section aria-labelledby="sec-h" className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-white p-5 sm:p-6">
             <h2 id="sec-h" className="m-0 text-lg font-bold">
               უსაფრთხოება
             </h2>

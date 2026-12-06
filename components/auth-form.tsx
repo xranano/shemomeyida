@@ -8,13 +8,14 @@ import type { AuthFormState } from "@/lib/auth/actions";
 
 const FIELD =
   "flex min-h-[52px] items-center gap-2 rounded-xl border-[1.5px] border-field bg-white px-3.5 transition-colors focus-within:border-violet focus-within:shadow-[0_0_0_4px_var(--color-violet-soft)]";
-const INPUT = "min-w-0 flex-1 border-0 bg-transparent text-base text-ink outline-none placeholder:text-faint";
+const INPUT = "min-w-0 flex-1 self-stretch border-0 bg-transparent text-base text-ink outline-none placeholder:text-faint";
 
 export interface AuthField {
   name: string;
   label: string;
-  type: "email" | "password";
-  autoComplete: "email" | "current-password" | "new-password";
+  /** "code": the 6-digit email code (numeric keypad, and phones offer it from the email). */
+  type: "email" | "password" | "code";
+  autoComplete: "email" | "current-password" | "new-password" | "one-time-code";
   placeholder?: string;
   hint?: string;
 }
@@ -28,7 +29,7 @@ function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => v
       onClick={onToggle}
       aria-label={shown ? "პაროლის დამალვა" : "პაროლის ჩვენება"}
       aria-pressed={shown}
-      className="press -mr-1.5 flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted hover:bg-surface hover:text-ink"
+      className="press -mr-2.5 flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted hover:bg-surface hover:text-ink"
     >
       <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
@@ -42,6 +43,7 @@ function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => v
 function Field({ field }: { field: AuthField }) {
   const [shown, setShown] = useState(false);
   const isPassword = field.type === "password";
+  const isCode = field.type === "code";
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={field.name} className="text-sm font-semibold text-ink">
@@ -51,13 +53,15 @@ function Field({ field }: { field: AuthField }) {
         <input
           id={field.name}
           name={field.name}
-          type={isPassword && shown ? "text" : field.type}
+          type={isCode || (isPassword && shown) ? "text" : field.type}
+          inputMode={isCode ? "numeric" : undefined}
+          pattern={isCode ? "[0-9 ]{6,7}" : undefined}
           autoComplete={field.autoComplete}
           placeholder={field.placeholder}
           required
-          maxLength={isPassword ? 72 : 254}
+          maxLength={isCode ? 7 : isPassword ? 72 : 254}
           minLength={field.autoComplete === "new-password" ? 8 : undefined}
-          className={INPUT}
+          className={isCode ? `${INPUT} text-xl tracking-[0.4em]` : INPUT}
         />
         {isPassword && <PasswordToggle shown={shown} onToggle={() => setShown((value) => !value)} />}
       </div>
@@ -71,14 +75,22 @@ export function AuthForm({
   fields,
   submitLabel,
   hideOnSuccess = false,
+  hidden = {},
+  afterSuccess,
 }: {
   action: AuthAction;
   fields: AuthField[];
   submitLabel: string;
   /** For "we sent you an email" forms: show only the message once it worked. */
   hideOnSuccess?: boolean;
+  /** Values sent along without a visible field (e.g. the email in the code step). */
+  hidden?: Record<string, string>;
+  /** Replaces the form once it worked: the next step of a two-step flow. */
+  afterSuccess?: (state: Extract<NonNullable<AuthFormState>, { ok: true }>) => React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+
+  if (state?.ok && afterSuccess) return <>{afterSuccess(state)}</>;
 
   if (state?.ok && hideOnSuccess) {
     return (
@@ -93,6 +105,9 @@ export function AuthForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {fields.map((field) => (
         <Field key={field.name} field={field} />
       ))}
@@ -130,8 +145,8 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-[1240px] gap-8 px-5 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-8 md:py-12">
-      <aside className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-night p-7 text-white md:p-10">
+    <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-[1240px] gap-8 px-4 py-6 sm:px-5 sm:py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-8 md:py-12">
+      <aside className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-night p-6 text-white sm:p-7 md:p-10">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-violet opacity-30 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-sky opacity-20 blur-3xl" />
 

@@ -9,7 +9,13 @@ import { formatGel } from "@/lib/money";
 // orderConfirmation exists for the design but is not sent today: users
 // confirm standing orders in the wallet.
 
-export type EmailKind = "order_confirmation" | "purchase_made" | "purchase_denied" | "approval_needed";
+export type EmailKind =
+  | "order_confirmation"
+  | "purchase_made"
+  | "purchase_denied"
+  | "approval_needed"
+  | "account_confirmation"
+  | "password_reset";
 
 export interface EmailMessage {
   kind: EmailKind;
@@ -322,5 +328,30 @@ export function approvalNeeded(o: ApprovalNeededInput): EmailMessage {
     primary: { label: "დადასტურება", url: o.approve_url },
     secondary: { label: "უარყოფა", url: o.reject_url },
     footer: "თუ 2 საათში არ უპასუხებ, შესყიდვა არ მოხდება. ბმულები ერთჯერადია.",
+  });
+}
+
+// ------------------------------------------------- account emails (Ilo, I9b)
+// Sent by lib/auth instead of Supabase's mailer, which allows only a few emails an hour.
+
+/** 5 · Confirm a new account's email. */
+export function accountConfirmation(o: { code: string }): EmailMessage {
+  return build("account_confirmation", "შენი დადასტურების კოდი: შემომეყიდა", {
+    status: { color: "purple", text: "ერთი ნაბიჯი დარჩა" },
+    title: "დაადასტურე, რომ ეს შენი ელფოსტაა",
+    body: "ანგარიში შეიქმნა. შესასვლელად ჩაწერე ეს კოდი საიტზე, რეგისტრაციის გვერდზე.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდს ნურავის გაუზიარებ. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ წაშალე ეს წერილი: ანგარიში დაუდასტურებელი დარჩება.",
+  });
+}
+
+/** 6 · Reset a forgotten password. */
+export function passwordReset(o: { code: string }): EmailMessage {
+  return build("password_reset", "პაროლის აღდგენის კოდი: შემომეყიდა", {
+    status: { color: "blue", text: "პაროლის აღდგენა" },
+    title: "დააყენე ახალი პაროლი",
+    body: "ვიღაცამ (იმედია, შენ) პაროლის აღდგენა მოითხოვა. ჩაწერე ეს კოდი საიტზე ახალ პაროლთან ერთად.",
+    bigPrice: o.code, // shown large: the code to type in
+    footer: "კოდი ერთჯერადია და მალე იწურება. კოდს ნურავის გაუზიარებ. თუ ეს შენ არ მოგითხოვია, წაშალე წერილი: პაროლი არ შეიცვლება.",
   });
 }
