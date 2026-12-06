@@ -3,6 +3,7 @@ import { chargeOnce } from "@/lib/payments/charge";
 import { recordOrder } from "@/lib/shop/catalog";
 import { assess } from "./index";
 import { appendAudit } from "./audit";
+import { createSlidingWindowLimiter } from "./rateLimit";
 import type { OrderSlots, PurchaseDeps, PurchaseStore, ShopOrderPlacer, StoredPurchase } from "./purchase";
 import type { ApprovalStore, StoredApproval } from "./approval";
 
@@ -14,6 +15,9 @@ const PURCHASE_COLUMNS =
 
 const UNIQUE_VIOLATION = "23505";
 
+// One limiter for the whole server process, so the count survives between requests (I8).
+const purchaseRateLimiter = createSlidingWindowLimiter({ limit: 5, windowMs: 60_000 });
+
 export function databasePurchaseDeps(): PurchaseDeps {
   return {
     assess: (request, options) => assess(request, undefined, options),
@@ -23,6 +27,7 @@ export function databasePurchaseDeps(): PurchaseDeps {
     shop: shopOrders(),
     approvals: approvalStore(),
     audit: (event, payload) => appendAudit(event, payload),
+    rateLimiter: purchaseRateLimiter,
   };
 }
 

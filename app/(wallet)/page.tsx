@@ -21,6 +21,7 @@ const REASON_LABEL: Record<ReasonCode, string> = {
   out_of_stock: "მარაგში არ არის",
   payment_failed: "გადახდა ვერ მოხერხდა",
   mandate_inactive: "მანდატი არ არის აქტიური", // added by Ilo (I1)
+  rate_limited: "ძალიან ბევრი მოთხოვნა", // added by Ilo (I8)
 };
 
 const APPROVAL_LABEL: Record<NonNullable<ActivityItem["approvalStatus"]>, string> = {

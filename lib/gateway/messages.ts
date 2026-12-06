@@ -46,4 +46,8 @@ export const REASON_MESSAGES: Record<ReasonCode, ReasonMessage> = {
     ka: "ბარათიდან თანხის ჩამოჭრა ვერ მოხერხდა.",
     en: "The card could not be charged.",
   },
+  rate_limited: {
+    ka: "ძალიან ბევრი მოთხოვნა ცოტა ხანში. სცადე ერთ წუთში.",
+    en: "Too many purchase requests in a short time. Try again in a minute.",
+  },
 };

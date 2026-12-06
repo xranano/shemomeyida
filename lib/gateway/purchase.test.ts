@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { PurchaseRequest } from "@/lib/contracts";
 import { processPurchase } from "./purchase";
 import { fakes } from "./testPurchaseFakes";
+import { createSlidingWindowLimiter } from "./rateLimit";
 import { anOrder, chatRequest, orderRequest } from "./testWorld";
 
 test("an approved chat purchase is recorded, charged once at the catalog price, and ordered from the shop", async () => {
@@ -161,4 +162,70 @@ test("a standing-order purchase that can't be recorded gives its slot back", asy
   };
   await assert.rejects(processPurchase(orderRequest(), deps));
   assert.equal(await deps.orderSlots.claim("order-1"), true, "the slot is free again");
+});
+
+// I8: per-user rate limit (5 purchase requests per rolling minute).
+
+function fiveAMinute(clock = { now: () => 1_000_000 }) {
+  return createSlidingWindowLimiter({ limit: 5, windowMs: 60_000, now: () => clock.now() });
+}
+
+test("the 6th purchase request from one user inside a minute is refused, not assessed and not charged", async () => {
+  const { deps, charges, purchases, assessCalls } = fakes({ rateLimiter: fiveAMinute(), worldData: { mandate: null } });
+  for (let i = 0; i < 5; i += 1) await processPurchase(chatRequest(), deps);
+  const assessedBefore = assessCalls();
+  const rowsBefore = purchases.size;
+
+  const sixth = await processPurchase(chatRequest(), deps);
+
+  assert.equal(sixth.decision, "denied");
+  assert.equal(sixth.purchase_id, null, "no purchase exists, so no id is handed out");
+  assert.equal(sixth.reason, "rate_limited");
+  assert.equal(sixth.charged_total, null);
+  assert.ok(sixth.message_ka && sixth.message_en);
+  assert.equal(assessCalls(), assessedBefore, "a refused request never reaches the gateway checks");
+  assert.equal(purchases.size, rowsBefore, "a refused request is not recorded in purchases");
+  assert.equal(charges.length, 0);
+});
+
+test("one user hitting the purchase rate limit does not affect another user", async () => {
+  const { deps } = fakes({ rateLimiter: fiveAMinute(), worldData: { mandate: null } });
+  for (let i = 0; i < 6; i += 1) await processPurchase(chatRequest(), deps);
+
+  const otherUser = await processPurchase(chatRequest({ user_id: "user-2" }), deps);
+
+  assert.notEqual(otherUser.reason, "rate_limited");
+});
+
+test("once a minute has passed, the same user can buy again", async () => {
+  let nowMs = 1_000_000;
+  const { deps } = fakes({ rateLimiter: fiveAMinute({ now: () => nowMs }), worldData: { mandate: null } });
+  for (let i = 0; i < 6; i += 1) await processPurchase(chatRequest(), deps);
+
+  nowMs += 60_000;
+  const later = await processPurchase(chatRequest(), deps);
+
+  assert.notEqual(later.reason, "rate_limited");
+});
+
+test("retrying an existing request_id is not counted and still returns the stored result", async () => {
+  const { deps, charges } = fakes({ rateLimiter: fiveAMinute() });
+  const request = chatRequest({ request_id: "chat-7" });
+  const first = await processPurchase(request, deps);
+
+  const retries = [];
+  for (let i = 0; i < 10; i += 1) retries.push(await processPurchase(request, deps));
+
+  assert.ok(retries.every((retry) => retry.decision === "approved" && retry.purchase_id === first.purchase_id));
+  assert.equal(charges.length, 1);
+  const fresh = await processPurchase(chatRequest({ request_id: "chat-8" }), deps);
+  assert.notEqual(fresh.reason, "rate_limited", "only the first request used up a slot");
+});
+
+test("a rate-limited request is written to the audit chain with the user id only", async () => {
+  const { deps, audit, auditPayloads } = fakes({ rateLimiter: fiveAMinute(), worldData: { mandate: null } });
+  for (let i = 0; i < 6; i += 1) await processPurchase(chatRequest(), deps);
+
+  assert.equal(audit.at(-1), "rate_limited");
+  assert.deepEqual(auditPayloads.at(-1), { user_id: "user-1" });
 });

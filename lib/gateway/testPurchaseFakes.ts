@@ -2,22 +2,37 @@ import type { ChargeInput, ChargeResult } from "@/lib/payments/charge";
 import { assess } from "./index";
 import type { PurchaseDeps, StoredPurchase } from "./purchase";
 import type { StoredApproval } from "./approval";
+import type { AuditPayload } from "./audit";
+import type { RateLimiter } from "./rateLimit";
 import { world } from "./testWorld";
 
 // In-memory purchase collaborators for gateway tests. Not imported by production code.
 
 /** In-memory stand-ins for the database, the card charge and the shop. */
-export function fakes(options: { worldData?: Parameters<typeof world>[0]; chargeFails?: boolean; shopFails?: boolean; slotsLeft?: number } = {}) {
+export function fakes(
+  options: {
+    worldData?: Parameters<typeof world>[0];
+    chargeFails?: boolean;
+    shopFails?: boolean;
+    slotsLeft?: number;
+    rateLimiter?: RateLimiter;
+  } = {},
+) {
   const purchases = new Map<string, StoredPurchase>();
   const charges: ChargeInput[] = [];
   const shopOrders: string[] = [];
   const audit: string[] = [];
+  const auditPayloads: AuditPayload[] = [];
+  let assessCalls = 0;
   const approvals = new Map<string, StoredApproval>();
   let slotsLeft = options.slotsLeft ?? 1;
   const readers = world(options.worldData);
 
   const deps: PurchaseDeps = {
-    assess: (request, options) => assess(request, readers, options),
+    assess: (request, options) => {
+      assessCalls += 1;
+      return assess(request, readers, options);
+    },
     purchases: {
       async find(id) {
         return purchases.get(id) ?? null;
@@ -80,10 +95,13 @@ export function fakes(options: { worldData?: Parameters<typeof world>[0]; charge
         return true;
       },
     },
-    async audit(event) {
+    async audit(event, payload) {
       audit.push(event);
+      auditPayloads.push(payload);
       return true;
     },
+    // Lets every request through unless a test brings its own limiter.
+    rateLimiter: options.rateLimiter ?? { allow: () => true },
   };
-  return { deps, purchases, charges, shopOrders, audit, approvals };
+  return { deps, purchases, charges, shopOrders, audit, approvals, auditPayloads, assessCalls: () => assessCalls };
 }
