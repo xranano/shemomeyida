@@ -203,6 +203,12 @@ export default async function ActivityPage() {
               უთხარი აგენტს, რისი შეძენა გსურს და რა პირობებით. თითოეული შესყიდვის წინ ვამოწმებთ, შეესაბამება თუ არა ის შენ მიერ განსაზღვრულ წესებსა და ბიუჯეტს. შენი ბარათის
               მონაცემები აგენტისთვის მიუწვდომელია.
             </p>
+            <Link
+              href="/connect"
+              className="press inline-flex min-h-11 items-center self-start rounded-xl bg-violet px-5 text-[15px] font-semibold text-white no-underline hover:bg-violet-hover"
+            >
+              დააკავშირე აგენტი
+            </Link>
           </div>
 
           {mandate && budget ? (
@@ -348,7 +354,13 @@ export default async function ActivityPage() {
                   </svg>
                 </span>
                 <span className="text-[15px] text-body">
-                  {account.has_mcp_secret ? "ჩატის აგენტი დაკავშირებულია" : "ჩატის აგენტი ჯერ არ არის დაკავშირებული"}
+                  {account.has_mcp_secret ? (
+                    "ჩატის აგენტი დაკავშირებულია"
+                  ) : (
+                    <Link href="/connect" className="text-violet-ink">
+                      ჩატის აგენტის დაკავშირება
+                    </Link>
+                  )}
                 </span>
               </div>
             )}

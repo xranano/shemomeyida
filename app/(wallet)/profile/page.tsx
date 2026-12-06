@@ -53,7 +53,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <ul className="m-0 list-none p-0">
             <Row label="ბარათი" done={account.has_card} href="/setup" todo="ბარათის შენახვა" />
             <Row label="მანდატი" done={account.has_active_mandate} href="/setup" todo="მანდატის ხელმოწერა" />
-            <Row label="ჩატის აგენტი" done={account.has_mcp_secret} todo="ჯერ არ არის დაკავშირებული" />
+            <Row label="ჩატის აგენტი" done={account.has_mcp_secret} href="/connect" todo="როგორ დავაკავშირო" />
           </ul>
         ) : (
           <p className="m-0 text-sm text-muted">ანგარიშის მონაცემები ახლა ვერ ჩაიტვირთა.</p>
