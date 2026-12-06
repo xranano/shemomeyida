@@ -4,6 +4,9 @@ import { databasePurchaseDeps } from "./purchase.db";
 import { APPROVAL_TTL_MS } from "./limits";
 import { APPROVAL_REJECTED, approvalExpiredMessage } from "./messages";
 
+// Still exported here: lib/email/notify.ts (Nino) reads it from this module.
+export { APPROVAL_TTL_MS };
+
 // I4: a purchase inside the mandate but above the standing order's own limit is not bought and not
 // refused: the user decides. processPurchase() stores the request here; the user's answer comes
 // back through resolveApproval(), called after a signed email link (N6) or a signed-in wallet click.
