@@ -84,3 +84,30 @@ test("requireHuman answers 403 forbidden for the agent and lets a human through"
   assert.ok(body.message_ka.length > 0);
   assert.equal(allowed, null);
 });
+
+function withSession(): CallerDeps {
+  return { ...deps(), session: { getSessionAccount: async () => verified } };
+}
+
+function postFrom(origin: string | null): Request {
+  const headers: Record<string, string> = origin ? { origin } : {};
+  return new Request("https://shemomeyida.vercel.app/api/wallet/orders", { method: "PATCH", headers });
+}
+
+test("refuses a cookie-authenticated change sent from another website (CSRF)", async () => {
+  const caller = await resolveCaller(postFrom("https://evil.example"), withSession());
+
+  assert.equal(caller, null);
+});
+
+test("accepts a cookie-authenticated change from the wallet's own origin", async () => {
+  const caller = await resolveCaller(postFrom("https://shemomeyida.vercel.app"), withSession());
+
+  assert.deepEqual(caller, { userId: "user-42", via: "session" });
+});
+
+test("refuses a cookie-authenticated change with no Origin header", async () => {
+  const caller = await resolveCaller(postFrom(null), withSession());
+
+  assert.equal(caller, null);
+});

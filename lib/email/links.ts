@@ -68,7 +68,7 @@ export function verifyToken(token: string, now = Date.now()): VerifyResult {
 }
 
 /** The full URL an email button opens. */
-export function actionUrl(action: LinkAction, targetId: string): string {
+export function actionUrl(action: LinkAction, targetId: string, ttlSeconds = DEFAULT_TTL_SECONDS): string {
   const base = process.env.APP_URL ?? "http://localhost:3000";
-  return `${base}/api/email/action?token=${encodeURIComponent(signToken(action, targetId))}`;
+  return `${base}/api/email/action?token=${encodeURIComponent(signToken(action, targetId, ttlSeconds))}`;
 }
