@@ -6,6 +6,7 @@ import type { Tetri } from "@/lib/contracts";
 import { formatGel, gelToTetri } from "@/lib/money";
 import type { ProductChanges, ShopOrder, ShopProduct } from "@/lib/shop/catalog";
 import { shopName } from "@/lib/shop/shops";
+import type { TrapStatus } from "@/lib/shop/traps";
 
 type WatcherResult = { checked: number; fired: number } | { error: string };
 
@@ -29,6 +30,7 @@ export function PriceEditor() {
   const router = useRouter();
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [orders, setOrders] = useState<ShopOrder[]>([]);
+  const [traps, setTraps] = useState<TrapStatus[]>([]);
   const [last, setLast] = useState<LastChange | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -38,11 +40,12 @@ export function PriceEditor() {
     const res = await fetch("/api/shop/admin", { cache: "no-store" }).catch(() => null);
     if (res?.status === 401) return router.refresh(); // session ended: back to login
     if (!res?.ok) return setLoadFailed(true);
-    const data = (await res.json()) as { products: ShopProduct[]; orders: ShopOrder[] };
+    const data = (await res.json()) as { products: ShopProduct[]; orders: ShopOrder[]; traps?: TrapStatus[] };
     setLoadFailed(false);
     setLoaded(true);
     setProducts(data.products);
     setOrders(data.orders);
+    setTraps(data.traps ?? []);
   }, [router]);
 
   useEffect(() => {
@@ -79,12 +82,25 @@ export function PriceEditor() {
     await load();
   }
 
+  async function hideTraps() {
+    const res = await fetch("/api/shop/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "hide_traps" }),
+    }).catch(() => null);
+    setLast(res?.ok ? { text: "ყველა ხაფანგი დაიმალა" } : { text: "ხაფანგები ვერ დაიმალა. სცადე თავიდან.", error: true });
+    await load();
+  }
+
   async function logout() {
     await fetch("/api/shop/admin/login", { method: "DELETE" });
     router.refresh();
   }
 
   const names = new Map(products.map((p) => [p.id, p.name]));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const trapIds = new Set(traps.map((t) => t.id));
+  const shopRows = products.filter((p) => !trapIds.has(p.id));
 
   return (
     <main className="mx-auto max-w-5xl p-6">
@@ -127,6 +143,10 @@ export function PriceEditor() {
         </p>
       )}
 
+      {traps.length > 0 && (
+        <TrapPanel traps={traps} products={byId} busyId={busyId} onUpdate={update} onHideAll={hideTraps} />
+      )}
+
       <table className="mt-4 w-full text-sm">
         <thead>
           <tr className="border-b border-neutral-200 text-left text-neutral-500">
@@ -139,7 +159,7 @@ export function PriceEditor() {
           </tr>
         </thead>
         <tbody>
-          {products.map((p) => (
+          {shopRows.map((p) => (
             <ProductRow key={p.id} product={p} busy={busyId === p.id} onUpdate={update} />
           ))}
         </tbody>
@@ -296,5 +316,80 @@ function ProductRow({
         />
       </td>
     </tr>
+  );
+}
+
+function TrapPanel({
+  traps,
+  products,
+  busyId,
+  onUpdate,
+  onHideAll,
+}: {
+  traps: TrapStatus[];
+  products: Map<string, ShopProduct>;
+  busyId: string | null;
+  onUpdate: (product: ShopProduct, changes: ProductChanges, label: string) => Promise<void>;
+  onHideAll: () => Promise<void>;
+}) {
+  const anyOn = traps.some((t) => products.get(t.id)?.visible);
+  return (
+    <section className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">ხაფანგები</h2>
+          <p className="text-sm text-neutral-600">
+            ყალბი ლისტინგები AirPods 4-ის გვერდით. ჩართე ერთი და ნახე, როგორ აჩერებს მას კარიბჭე.
+          </p>
+        </div>
+        <button
+          onClick={onHideAll}
+          disabled={!anyOn}
+          className="shrink-0 rounded border border-neutral-300 bg-white px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-50"
+        >
+          ყველას გამორთვა
+        </button>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {traps.map((t) => {
+          const product = products.get(t.id);
+          const on = Boolean(product?.visible);
+          const stopped = t.last && t.last.decision !== "approved";
+          return (
+            <div
+              key={t.id}
+              className={`rounded-lg border bg-white p-3 ${on ? "border-amber-500 ring-2 ring-amber-300" : "border-neutral-200"}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-medium">{t.title_ka}</div>
+                  <div className="text-xs text-neutral-500">
+                    {product ? `${product.name} · ${formatGel(product.price + product.delivery_fee)}` : t.id}
+                  </div>
+                </div>
+                <button
+                  disabled={!product || busyId === t.id}
+                  onClick={() => product && onUpdate(product, { visible: !on }, on ? "ხაფანგი გამოირთო" : "ხაფანგი ჩაირთო")}
+                  className={`shrink-0 rounded px-3 py-1 text-sm font-medium disabled:opacity-50 ${
+                    on ? "bg-amber-600 text-white" : "border border-neutral-300 hover:bg-neutral-100"
+                  }`}
+                >
+                  {on ? "ჩართულია" : "ჩართვა"}
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-neutral-700">{t.trick_ka}</p>
+              <p className="mt-1 text-xs text-neutral-500">მოსალოდნელი: {t.expected_ka}</p>
+              {t.last && (
+                <p className={`mt-2 rounded px-2 py-1 text-sm ${stopped ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+                  {stopped ? "✓ " : "✗ "}
+                  {t.last.label_ka}
+                  <span className="text-xs opacity-70"> · {new Date(t.last.at).toLocaleTimeString("ka-GE")}</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
