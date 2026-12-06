@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Product, PurchaseRequest, PurchaseResult } from "@/lib/contracts";
+import type { PurchaseRequest, PurchaseResult } from "@/lib/contracts";
+import type { WatchProduct } from "@/lib/shop/catalog";
 import { runTick, type WatcherDeps } from "./index";
 import type { LastAttempt, WatchedOrder } from "./orders";
 
@@ -22,7 +23,7 @@ function order(id: string, overrides: Partial<WatchedOrder> = {}): WatchedOrder 
   };
 }
 
-function product(id: string, price: number, overrides: Partial<Product> = {}): Product {
+function product(id: string, price: number, overrides: Partial<WatchProduct> = {}): WatchProduct {
   return {
     id,
     shop_id: "shop-a",
@@ -49,7 +50,7 @@ const approved: PurchaseResult = {
 
 function fakes(options: {
   orders: WatchedOrder[];
-  products: Product[];
+  products: WatchProduct[];
   last?: Map<string, LastAttempt>;
   purchase?: (request: PurchaseRequest) => Promise<PurchaseResult>;
 }) {
@@ -141,4 +142,68 @@ test("a refusal is recorded so the watcher doesn't ask again for the same offer"
   const result = await runTick(deps);
   assert.deepEqual(calls.recorded, [["so-1", { product_id: "airpods", total: 43900, decision: "denied", status: "denied" }]]);
   assert.deepEqual(result.results[0], { order_id: "so-1", product_id: "airpods", total: 43900, decision: "denied", reason: "over_limit" });
+});
+
+// ---------------------------------------------------------------- approval band (I4)
+// Order: AirPods 4, max 450.00 (45000), confirmed 2026-12-06T08:00Z. Band: up to 495.00.
+
+const BEFORE = "2026-12-06T07:00:00Z";
+const AFTER = "2026-12-06T09:00:00Z";
+
+test("over the limit but changed after confirmation: proposed, so the gateway can ask the user", async () => {
+  const { calls, deps } = fakes({
+    orders: [order("so-1")],
+    products: [product("airpods", 46500, { changed_at: AFTER })], // 470.00
+  });
+  await runTick(deps);
+  assert.equal(calls.purchase.length, 1);
+  assert.equal(calls.purchase[0].claimed_total, 47000);
+});
+
+test("over the limit already when confirmed (the AirPods demo): not proposed", async () => {
+  const { calls, deps } = fakes({
+    orders: [order("so-1")],
+    products: [product("airpods", 46900, { changed_at: BEFORE })], // 474.00
+  });
+  await runTick(deps);
+  assert.equal(calls.purchase.length, 0);
+});
+
+test("more than 10% over: not proposed even after a change", async () => {
+  const { calls, deps } = fakes({
+    orders: [order("so-1")],
+    products: [product("airpods", 49100, { changed_at: AFTER })], // 496.00
+  });
+  await runTick(deps);
+  assert.equal(calls.purchase.length, 0);
+});
+
+test("within the limit wins over the band", async () => {
+  const { calls, deps } = fakes({
+    orders: [order("so-1")],
+    products: [
+      product("over", 46500, { changed_at: AFTER }),
+      product("within", 43400, { changed_at: BEFORE }),
+    ],
+  });
+  await runTick(deps);
+  assert.deepEqual(calls.purchase.map((r) => r.product_id), ["within"]);
+});
+
+test("a waiting approval blocks more over-limit asks but not a price drop within the limit", async () => {
+  const last = new Map([["so-1", { product_id: "airpods", total: 47000, decision: "needs_approval" as const, status: "needs_approval" }]]);
+  const higher = fakes({ orders: [order("so-1")], products: [product("airpods", 47500, { changed_at: AFTER })], last });
+  await runTick(higher.deps);
+  assert.equal(higher.calls.purchase.length, 0);
+
+  const drop = fakes({ orders: [order("so-1")], products: [product("airpods", 43900, { changed_at: AFTER })], last });
+  await runTick(drop.deps);
+  assert.deepEqual(drop.calls.purchase.map((r) => r.claimed_total), [44400]);
+});
+
+test("a purchase still charging blocks everything", async () => {
+  const last = new Map([["so-1", { product_id: "airpods", total: 44400, decision: "approved" as const, status: "charging" }]]);
+  const { calls, deps } = fakes({ orders: [order("so-1")], products: [product("airpods", 43000)], last });
+  await runTick(deps);
+  assert.equal(calls.purchase.length, 0);
 });

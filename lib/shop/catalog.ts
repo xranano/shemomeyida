@@ -16,6 +16,12 @@ export interface ShopProduct extends Product {
   visible: boolean;
 }
 
+/** A visible product plus when it last changed (watcher, N4). */
+export interface WatchProduct extends Product {
+  /** ISO time of the last change (products.updated_at). Undefined in memory until edited. */
+  changed_at?: string;
+}
+
 /** Matches the `shop_orders` table. total = price + delivery fee at order time. */
 export interface ShopOrder {
   id: string;
@@ -70,7 +76,7 @@ function matches(p: ShopProduct, filter: ProductFilter): boolean {
 // ---------------------------------------------------------------- in memory
 
 interface Store {
-  products: Map<string, ShopProduct>;
+  products: Map<string, ShopProduct & { changed_at?: string }>;
   orders: ShopOrder[];
 }
 
@@ -91,9 +97,15 @@ function store(): Store {
 
 // ------------------------------------------------------------- shared reads
 
+/** A copy of a memory row without the watcher-only change time. */
+function withoutChangeTime({ changed_at, ...p }: ShopProduct & { changed_at?: string }): ShopProduct {
+  void changed_at;
+  return p;
+}
+
 /** Every row, including hidden ones, sorted by shop then name. */
 async function allRows(): Promise<ShopProduct[]> {
-  if (!usingDatabase()) return [...store().products.values()].map((p) => ({ ...p }));
+  if (!usingDatabase()) return [...store().products.values()].map(withoutChangeTime);
   const { data, error } = await db()
     .from("products")
     .select(PRODUCT_COLUMNS)
@@ -106,7 +118,7 @@ async function allRows(): Promise<ShopProduct[]> {
 async function oneRow(id: string): Promise<ShopProduct | null> {
   if (!usingDatabase()) {
     const p = store().products.get(id);
-    return p ? { ...p } : null;
+    return p ? withoutChangeTime(p) : null;
   }
   const { data, error } = await db().from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle();
   if (error) fail("products", error);
@@ -126,6 +138,16 @@ export async function getProduct(id: string): Promise<Product | null> {
   return product?.visible ? toProduct(product) : null;
 }
 
+/** Visible products with the time each one last changed, for the watcher (N4). */
+export async function listWatchProducts(): Promise<WatchProduct[]> {
+  if (!usingDatabase()) {
+    return [...store().products.values()].filter((p) => p.visible).map(({ visible, ...p }) => (void visible, { ...p }));
+  }
+  const { data, error } = await db().from("products").select(`${PRODUCT_COLUMNS}, updated_at`).eq("visible", true);
+  if (error) fail("products", error);
+  return (data ?? []).map(({ visible, updated_at, ...p }) => (void visible, { ...(p as Product), changed_at: updated_at as string }));
+}
+
 /** Every product including hidden ones, with the visible flag. Admin (N3, N7) only. */
 export async function listAllProducts(): Promise<ShopProduct[]> {
   return allRows();
@@ -136,8 +158,8 @@ export async function updateProduct(id: string, changes: ProductChanges): Promis
   if (!usingDatabase()) {
     const product = store().products.get(id);
     if (!product) return null;
-    Object.assign(product, changes);
-    return { ...product };
+    Object.assign(product, changes, { changed_at: new Date().toISOString() });
+    return withoutChangeTime(product);
   }
   const { data, error } = await db()
     .from("products")
