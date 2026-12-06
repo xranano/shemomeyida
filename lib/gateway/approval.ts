@@ -2,7 +2,7 @@ import type { PurchaseRequest, PurchaseResult } from "@/lib/contracts";
 import { finishApproved, resultFromStored, takeOrderSlot, type PurchaseDeps, type StoredPurchase } from "./purchase";
 import { databasePurchaseDeps } from "./purchase.db";
 import { APPROVAL_TTL_MS } from "./limits";
-import { approvalExpiredMessage } from "./messages";
+import { APPROVAL_REJECTED, approvalExpiredMessage } from "./messages";
 
 // I4: a purchase inside the mandate but above the standing order's own limit is not bought and not
 // refused: the user decides. processPurchase() stores the request here; the user's answer comes
@@ -96,9 +96,9 @@ async function approve(approval: StoredApproval, deps: PurchaseDeps): Promise<Pu
 
 async function reject(approval: StoredApproval, deps: PurchaseDeps): Promise<PurchaseResult> {
   if (!(await deps.approvals.close(approval.purchase_id, "rejected"))) return currentState(approval, deps);
-  await deps.purchases.update(approval.purchase_id, "needs_approval", { status: "rejected", message_ka: REJECTED.ka });
+  await deps.purchases.update(approval.purchase_id, "needs_approval", { status: "rejected", message_ka: APPROVAL_REJECTED.ka });
   await deps.audit("approval_rejected", { purchase_id: approval.purchase_id, user_id: approval.user_id });
-  return refusal(approval.purchase_id, REJECTED);
+  return refusal(approval.purchase_id, APPROVAL_REJECTED);
 }
 
 async function expire(approval: StoredApproval, deps: PurchaseDeps): Promise<PurchaseResult> {
@@ -122,11 +122,6 @@ async function currentState(approval: StoredApproval, deps: PurchaseDeps): Promi
   if (!row) throw new ApprovalNotFoundError();
   return resultFromStored(row);
 }
-
-const REJECTED = {
-  ka: "ყიდვა უარყავით. თანხა არ ჩამოჭრილა.",
-  en: "You rejected the purchase. Nothing was charged.",
-};
 
 const EXPIRED = approvalExpiredMessage(APPROVAL_TTL_MS);
 
